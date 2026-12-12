@@ -71,6 +71,12 @@ jobs:
 
       - name: Fail the run if a bank or card company failed (GitHub then emails you)
         if: steps.run.outputs.code != '0'
+        env:
+          CODE: ${{ steps.run.outputs.code }}
         run: |
-          echo "The run ended with code ${{ steps.run.outputs.code }}. Open the encrypted file in the money page to see which company failed and why."
+          case "$CODE" in
+            2) echo "A bank or card company failed. The 'Scrape and encrypt' step above names it, and the encrypted file in the money page says why." ;;
+            3) echo "No bank logins were found in the repository secrets, so nothing was read." ;;
+            *) echo "The run stopped before it made a file (code $CODE). The 'Scrape and encrypt' step above says why." ;;
+          esac
           exit 1

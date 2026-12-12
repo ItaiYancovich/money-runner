@@ -259,12 +259,13 @@ async function main() {
     try {
       r = await scrape(company, creds[company]);
     } catch (e) {
-      r = { success: false, errorType: "EXCEPTION" };
+      r = { success: false, errorType: "EXCEPTION", errorMessage: e && e.message };
     }
     delete creds[company];
     if (!r.success) {
-      status[company] = r.errorType;
-      log(company, "failed:", r.errorType, "- no retry");
+      const why = String(r.errorMessage || "").replace(/\s+/g, " ").replace(/\d{4,}/g, (m) => "\u2022".repeat(m.length)).slice(0, 160);
+      status[company] = why ? `${r.errorType}: ${why}` : r.errorType;
+      log(company, "failed:", r.errorType, why ? "(" + why + ")" : "", "- no retry");
       continue;
     }
     const n = r.accounts.reduce((s, a) => s + a.txns.length, 0);
@@ -309,4 +310,4 @@ async function main() {
 main().catch((e) => {
   log("fatal:", e.message);
   process.exitCode = 1;
-});
+}).finally(() => setTimeout(() => process.exit(process.exitCode ?? 0), 500));
