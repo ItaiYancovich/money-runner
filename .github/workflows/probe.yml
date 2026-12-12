@@ -1,0 +1,30 @@
+name: isracard probe (no logins)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Get the code
+        env:
+          AUTH: ${{ github.token }}
+        run: |
+          git init -q .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          B64=$(printf 'x-access-token:%s' "$AUTH" | base64 -w0)
+          git -c http.extraheader="AUTHORIZATION: basic $B64" fetch -q --depth=1 origin "$GITHUB_REF_NAME"
+          git checkout -q -B "$GITHUB_REF_NAME" FETCH_HEAD
+      - name: Install
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+      - name: Let Chrome use its sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - name: Open Isracard's pages (no login is sent)
+        run: xvfb-run -a -s "-screen 0 1366x900x24" node tools/probe.mjs || node tools/probe.mjs
