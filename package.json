@@ -1,0 +1,2 @@
+{ "name": "money-server", "private": true, "type": "module", "version": "2.0.0",
+  "dependencies": { "israeli-bank-scrapers": "6.13.3", "@noble/post-quantum": "0.8.0" } }

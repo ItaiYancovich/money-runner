@@ -1,0 +1,76 @@
+name: money daily run
+
+on:
+  schedule:
+    - cron: '45 3 * * *'   # 05:45 Israel time in winter, 06:45 in summer (GitHub may start it a bit late)
+  workflow_dispatch:        # lets you run it by hand from the Actions tab
+
+permissions:
+  contents: write           # only to save the encrypted file back to this repository
+
+concurrency:
+  group: money
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Get the code (no third-party actions; the token is not saved to disk)
+        env:
+          AUTH: ${{ github.token }}
+        run: |
+          git init -q .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          B64=$(printf 'x-access-token:%s' "$AUTH" | base64 -w0)
+          git -c http.extraheader="AUTHORIZATION: basic $B64" fetch -q --depth=1 origin "$GITHUB_REF_NAME"
+          git checkout -q -B "$GITHUB_REF_NAME" FETCH_HEAD
+
+      - name: Install (exact versions from package-lock.json, install scripts off)
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+        run: |
+          node -v
+          npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+
+      - name: Let Chrome use its sandbox on Ubuntu 24.04
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+
+      - name: Scrape and encrypt (secrets are given to this step only)
+        id: run
+        env:
+          MONEY_SOURCE: env
+          MONEY_OUT_DIR: out
+          MONEY_KEEP_DAYS: '30'
+          MONEY_CHROME: /usr/bin/google-chrome
+          MONEY_RECIPIENT_FILE: recipient.pub
+          MONEY_SIGNER_SEED: ${{ secrets.MONEY_SIGNER_SEED }}
+          MIZRAHI_USERNAME: ${{ secrets.MIZRAHI_USERNAME }}
+          MIZRAHI_PASSWORD: ${{ secrets.MIZRAHI_PASSWORD }}
+          ISRACARD_ID: ${{ secrets.ISRACARD_ID }}
+          ISRACARD_CARD6: ${{ secrets.ISRACARD_CARD6 }}
+          ISRACARD_PASSWORD: ${{ secrets.ISRACARD_PASSWORD }}
+        run: |
+          set +e
+          node money.mjs
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Save the encrypted file to the repository
+        if: always() && hashFiles('out/latest.menc') != ''
+        env:
+          AUTH: ${{ github.token }}
+        run: |
+          git config user.name "money-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A out
+          git diff --cached --quiet && exit 0
+          git commit -q -m "encrypted update $(date -u +%F)"
+          B64=$(printf 'x-access-token:%s' "$AUTH" | base64 -w0)
+          git -c http.extraheader="AUTHORIZATION: basic $B64" push -q origin "HEAD:$GITHUB_REF_NAME"
+
+      - name: Fail the run if a bank or card company failed (GitHub then emails you)
+        if: steps.run.outputs.code != '0'
+        run: |
+          echo "The run ended with code ${{ steps.run.outputs.code }}. Open the encrypted file in the money page to see which company failed and why."
+          exit 1
