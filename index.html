@@ -146,7 +146,7 @@ form.inline label{font-size:13px;color:var(--mute);display:grid;gap:3px}
 </section>
 
 <section>
-  <h2>Each month: money in and money out</h2>
+  <div class="row" style="justify-content:space-between;align-items:center"><h2 id="monTitle">Each month: money in and money out</h2><div class="seg" role="group" aria-label="Group by"><button data-v="m" aria-pressed="true">Months</button><button data-v="w" aria-pressed="false">Weeks</button></div></div>
   <p class="lede" id="monthsLede"></p>
   <div class="legend"><span><i style="background:var(--acc)"></i>Spent</span><span><i style="background:var(--inc)"></i>Came in</span></div>
   <div class="chartbox" id="monBox"><svg id="mon" height="300" role="img" aria-label="Spending and income per month"></svg><div class="tip"></div></div>
@@ -383,7 +383,11 @@ function derive(){
   for(const t of tx){const b=byM[t.m];if(!b)continue;
     if(t.kind==='spend'||t.kind==='refund'){b.spend-=t.amt;b.days[+t.date.slice(8,10)]-=t.amt}
     else if(t.kind==='income')b.inc+=t.amt;}
-  D={tx,months,byM,cardTx,bitMonths};
+  const byW={};let weeks=[];
+  if(tx.length){const first=weekOf(tx[tx.length-1].date),last=weekOf(today>tx[0].date?today:tx[0].date);for(let w=first;w<=last;w=addD(w,7)){weeks.push(w);byW[w]={spend:0,inc:0}}}
+  for(const t of tx){const b=byW[weekOf(t.date)];if(!b)continue;
+    if(t.kind==='spend'||t.kind==='refund')b.spend-=t.amt;else if(t.kind==='income')b.inc+=t.amt;}
+  D={tx,months,byM,cardTx,bitMonths,weeks,byW};
 }
 
 /* ---------- month select ---------- */
@@ -447,7 +451,13 @@ function drawPace(d){paceData=d;const svg=$('#pace');const W=svg.clientWidth||60
     tip.innerHTML=`Day ${i}<br>${i<=li?'This month: '+esc(ils(d.cur[i])):'Not reached yet'}${d.base[i]!=null?'<br>Usual: '+esc(ils(d.base[i])):''}`};
   hit.addEventListener('pointermove',mv);hit.addEventListener('pointerdown',mv);hit.addEventListener('pointerleave',()=>{tip.style.display='none';cx.style.display='none'});
 }
-function drawMonths(){const svg=$('#mon');const ms=D.months.slice(-12);const W=svg.clientWidth||600,H=300,L=46,R=6,T=12,B=28;
+let view=localStorage.getItem('money.view')||'m';
+function uymd(d){return d.toISOString().slice(0,10)}
+function addD(s,n){const d=new Date(s+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return uymd(d)}
+function weekOf(s){const d=new Date(s.slice(0,10)+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-d.getUTCDay());return uymd(d)}
+function wLabel(w){const e=addD(w,6);return +w.slice(8)+' '+MN[+w.slice(5,7)-1]+' to '+ +e.slice(8)+' '+MN[+e.slice(5,7)-1]}
+function wShort(w){return +w.slice(8)+' '+MN[+w.slice(5,7)-1]}
+function drawMonths(){if(view==='w')return drawWeeks();$('#monTitle').textContent='Each month: money in and money out';const svg=$('#mon');const ms=D.months.slice(-12);const W=svg.clientWidth||600,H=300,L=46,R=6,T=12,B=28;
   if(!ms.length){svg.innerHTML='';$('#monTable').innerHTML='';$('#monthsLede').textContent='';return}
   const max=niceMax(Math.max(...ms.map(m=>Math.max(D.byM[m].spend,D.byM[m].inc)),1));
   const y=v=>T+(H-T-B)*(1-Math.max(0,v)/max);const slot=(W-L-R)/ms.length;const bw=Math.max(4,Math.min(26,slot/2-5));
@@ -469,6 +479,27 @@ function drawMonths(){const svg=$('#mon');const ms=D.months.slice(-12);const W=s
 }
 
 /* ---------- categories ---------- */
+function drawWeeks(){$('#monTitle').textContent='Each week: money in and money out';const svg=$('#mon');const ws=D.weeks.slice(-12);const W=svg.clientWidth||600,H=300,L=46,R=6,T=12,B=28;
+  if(!ws.length){svg.innerHTML='';$('#monTable').innerHTML='';$('#monthsLede').textContent='';return}
+  const max=niceMax(Math.max(...ws.map(w=>Math.max(D.byW[w].spend,D.byW[w].inc)),1));
+  const y=v=>T+(H-T-B)*(1-Math.max(0,v)/max);const slot=(W-L-R)/ws.length;const bw=Math.max(4,Math.min(26,slot/2-5));
+  let g='';for(let k=0;k<=4;k++){const v=max*k/4;g+=`<line class="grid" x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L-6}" y="${y(v)+4}" text-anchor="end">${shortILS(v)}</text>`}
+  const bar=(x,v,c)=>{const h=Math.max(0,y(0)-y(v));if(h<1)return '';const r=Math.min(4,bw/2,h);return `<path d="M${x} ${y(0)}V${y(v)+r}q0 -${r} ${r} -${r}h${bw-2*r}q${r} 0 ${r} ${r}V${y(0)}Z" fill="${c}"/>`};
+  const nowW=weekOf(today);
+  ws.forEach((w,i)=>{const cx=L+slot*i+slot/2;const b=D.byW[w];
+    g+=bar(cx-bw-1,b.spend,'var(--acc)')+bar(cx+1,b.inc,'var(--inc)');
+    if(ws.length<=6||i%2===ws.length%2||i===ws.length-1)g+=`<text class="ax" x="${cx}" y="${H-8}" text-anchor="middle">${wShort(w)}</text>`;
+    if(w===nowW)g+=`<rect x="${L+slot*i+1}" y="${T}" width="${slot-2}" height="${H-T-B}" fill="var(--acc)" opacity=".07"/>`;
+    g+=`<rect data-i="${i}" x="${L+slot*i}" y="${T}" width="${slot}" height="${H-T-B}" fill="transparent"/>`});
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g;
+  const tip=$('#monBox .tip');
+  svg.querySelectorAll('rect[data-i]').forEach(r=>{const show=()=>{const i=+r.dataset.i,w=ws[i],b=D.byW[w];tip.style.display='block';tip.style.left=(L+slot*i+slot/2)/W*100+'%';tip.style.top=y(Math.max(b.spend,b.inc))+'px';tip.innerHTML=`${esc(wLabel(w))}${w===nowW?' (so far)':''}<br>Spent ${esc(ils(b.spend))}<br>Came in ${esc(ils(b.inc))}<br>Left over ${esc(ils(b.inc-b.spend))}`};
+    r.addEventListener('pointerenter',show);r.addEventListener('pointerdown',show);r.addEventListener('pointerleave',()=>tip.style.display='none')});
+  const full=ws.filter(w=>w<nowW);const avgS=full.length?full.reduce((a,w)=>a+D.byW[w].spend,0)/full.length:0;
+  const cur=D.byW[nowW];
+  $('#monthsLede').textContent=(full.length?`Over the last ${full.length} full week${full.length>1?'s':''} you spent about ${ils(avgS)} a week.`:'')+(cur?` This week so far (from Sunday): ${ils(cur.spend)}.`:'');
+  $('#monTable').innerHTML='<tr><th>Week (Sunday to Saturday)</th><th>Spent</th><th>Came in</th><th>Left over</th></tr>'+[...ws].reverse().map(w=>{const b=D.byW[w];return `<tr><td>${esc(wLabel(w))}${w===nowW?' (so far)':''}</td><td class="n">${esc(ils(b.spend))}</td><td class="n">${esc(ils(b.inc))}</td><td class="n">${esc(ils(b.inc-b.spend))}</td></tr>`}).join('');
+}
 let period='m';
 function periodMonths(){if(period==='a')return D.months;if(period==='3'){const i=D.months.indexOf(curM);return D.months.slice(Math.max(0,i-2),i+1)}return [curM]}
 function barsHTML(rows,total,note){if(!rows.length)return `<p class="empty">${esc(note)}</p>`;const mx=Math.max(...rows.map(r=>r[1]));
@@ -816,7 +847,8 @@ function renderAll(){
   if(S.bitBal){$('#bitBal').value=S.bitBal.v;$('#bitBalDate').value=S.bitBal.date}
 }
 $('#month').addEventListener('change',e=>{curM=e.target.value;renderAll()});
-document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{period=b.dataset.p;document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));cats();unusual()}));
+document.querySelectorAll('.seg button[data-v]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.v===view));b.addEventListener('click',()=>{view=b.dataset.v;localStorage.setItem('money.view',view);document.querySelectorAll('.seg button[data-v]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));drawMonths()})});
+document.querySelectorAll('.seg button[data-p]').forEach(b=>b.addEventListener('click',()=>{period=b.dataset.p;document.querySelectorAll('.seg button[data-p]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));cats();unusual()}));
 $('#bitBalDate').value=today;$('#bitForm').elements.d.value=today;
 if(!loadSaved()||(!S.tx.length&&!S.bitBal))sample();
 renderAll();
