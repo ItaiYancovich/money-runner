@@ -364,11 +364,24 @@ function derive(){
   const cardMin=cardTx.length?cardTx.reduce((a,t)=>t.date<a?t.date:a,'9999'):null;
   const cardMax=cardTx.length?cardTx.reduce((a,t)=>t.date>a?t.date:a,''):null;
   const bitMonths=new Set(tx.filter(t=>t.src==='bit').map(t=>t.m));
+  // Card bills: a bank payment to the card is covered when card rows with a billing date within 5 days of it exist.
+  const groups={};for(const t of cardTx)if(t.bill)groups[t.bill]=(groups[t.bill]||0)-t.amt;
+  const hasBill=Object.keys(groups).length>0;
+  if(hasBill){const byG={};
+    for(const t of tx)if(t.src==='bank'&&t.cat==='Card bill'&&t.amt<0){let g=null,best=99;
+      for(const d of Object.keys(groups)){const dd=Math.abs(dayDiff(d,t.date));if(dd<=5&&dd<best){best=dd;g=d}}
+      if(!g)continue;const isr=/ישראכרט|isracard/i.test((t.desc||'')+' '+(t.memo||''));
+      if(isr||Math.abs(groups[g]+t.amt)<=Math.max(5,0.02*-t.amt))(byG[g]=byG[g]||[]).push(t)}
+    for(const [g,bs] of Object.entries(byG)){const B=bs.reduce((a,t)=>a-t.amt,0);const rem=Math.round((B-groups[g])*100)/100;
+      for(const b of bs){b.covered=true;b.billGroup=g;b.groupSum=groups[g];b.groupBills=B}
+      if(rem>Math.max(5,0.02*B)){const big=bs.reduce((a,b)=>-b.amt>-a.amt?b:a);big.partRem=rem}}}
   for(const t of tx){
     const isr=/ישראכרט|isracard/i.test((t.desc||'')+' '+(t.memo||''));
     if(t.cat==='Card bill'){
-      const covered=isr&&cardMin&&dayDiff(t.date,cardMin)>=20&&dayDiff(t.date,cardMax)<=45;
-      t.kind=covered?'internal':(t.amt<0?'spend':'income');t.covered=!!covered;
+      const covered=hasBill?!!t.covered:(isr&&cardMin&&dayDiff(t.date,cardMin)>=20&&dayDiff(t.date,cardMax)<=45);
+      t.covered=!!covered;
+      if(covered&&t.partRem){t.kind='spend';t.billAmt=t.amt;t.amt=-t.partRem;t.memo=(t.memo?t.memo+' · ':'')+'counted only the part your card rows do not show'}
+      else t.kind=covered?'internal':(t.amt<0?'spend':'income');
     }else if(t.cat==='Bit transfers'&&t.src!=='bit'){
       t.kind=bitMonths.has(t.m)?'internal':(t.amt<0?'spend':'income');
     }else if(t.cat==='Savings and investing'){t.kind='internal'}
@@ -576,12 +589,14 @@ function checks(){
   const bills=D.tx.filter(t=>t.src==='bank'&&t.cat==='Card bill'&&t.amt<0);
   if(bills.length){const groups={};for(const t of D.cardTx)if(t.bill){groups[t.bill]=(groups[t.bill]||0)-t.amt}
     let okN=0;const bad=[],none=[],other=[];
-    for(const b of bills){const isr=/ישראכרט|isracard/i.test(b.desc+' '+(b.memo||''));if(!isr){other.push(b);continue}
+    const part=[];for(const b of bills){if(b.covered&&b.billGroup){if(b.partRem)part.push(b);else if(Math.abs(b.groupSum-b.groupBills)<=Math.max(5,0.02*b.groupBills))okN++;continue}
+      const isr=/ישראכרט|isracard/i.test(b.desc+' '+(b.memo||''));if(!isr){other.push(b);continue}
       let match=null;for(const [d,v] of Object.entries(groups))if(Math.abs(dayDiff(d,b.date))<=4)match=[d,v];
       if(!match){if(!Object.keys(groups).length){const pm=addM(b.m,-1);let v=0,any=false;for(const t of D.cardTx)if(t.m===pm){v-=t.amt;any=true}if(any)match=[pm,v]}}
       if(!match){none.push(b);continue}
       if(Math.abs(match[1]+b.amt)<=Math.max(5,0.02*-b.amt))okN++;else bad.push([b,match[1]])}
     if(okN)add('ok',`${okN} Isracard bill${okN>1?'s':''} paid from the bank match${okN>1?'':'es'} the card files`,'The bank payment equals the sum of that month\'s card charges.');
+    for(const b of part)add('warn',`Card bill on ${b.date}: part of it is not in your card rows`,`The bank paid ${ils2(b.groupBills)}, the card rows billed then add up to ${ils2(b.groupSum)}. The card rows count as spending, and only the missing ${ils2(b.partRem)} counts as one lump, so nothing is counted twice.`);
     for(const [b,v] of bad)add('warn',`Card bill on ${b.date} does not match`,`The bank paid ${ils2(-b.amt)}, the card rows for that bill add up to ${ils2(v)}. A card file for that month may be missing or partial.`);
     for(const b of none)add('bad',`No card file for the Isracard bill on ${b.date}`,`The bank paid ${ils2(-b.amt)} to Isracard, but no card rows match it, so that money shows as one lump. Load the Isracard export for that billing month.`);
     for(const b of other)add('bad',`A bill from another card: ${b.desc}`,`${ils2(-b.amt)} on ${b.date}. If you have a second card, its charges are not itemized here.`);}
@@ -696,8 +711,12 @@ async function handle(files,src){
     catch(e){msgs.push(`<b>${esc(f.name)}</b>: could not read it (${esc(e.message||e)}).`)}}
   save();renderAll();log(msgs.join('<br>'));
 }
-function handleRows(rows,src,name,msgs){const {out,info}=rowsToTx(rows,src,name);
+const AUTOF=/^(bank|card)-\d{4}-\d\d-\d\d\.csv$/;
+function handleRows(rows,src,name,msgs,snap){const {out,info}=rowsToTx(rows,src,name);
   if(!out.length){msgs.push(`<b>${esc(name)}</b>: no rows found. The page needs a header row with a date column and an amount column.`);return}
+  if(snap&&AUTOF.test(name)){S.snap=S.snap||{};if(!S.snap[src]||S.snap[src]<=snap){const min=out.reduce((a,t)=>t.date<a?t.date:a,'9999');
+    S.tx=S.tx.filter(t=>!(t.src===src&&AUTOF.test(t.file||'')&&t.date>=min));S.files=(S.files||[]).filter(x=>!(x.src===src&&AUTOF.test(x.name)));S.snap[src]=snap;S.snapMin=S.snapMin||{};S.snapMin[src]=min}
+    else{const m=(S.snapMin||{})[src];if(m){const keep=out.filter(t=>t.date<m);out.splice(0,out.length,...keep);if(!out.length)return}}}
   const added=mergeTx(out);S.files=(S.files||[]).filter(x=>x.name!==info.name);S.files.push(info);
   const ds=out.map(t=>t.date).sort();msgs.push(`<b>${esc(name)}</b>: ${out.length} rows from ${ds[0]} to ${ds[ds.length-1]}, ${added} new.`)}
 
@@ -719,7 +738,7 @@ async function openEnc(files,auto){const msgs=[],got=[];
       got.push({created:r.meta.created,status:r.data.status||{}});
       if(!auto)msgs.push(`<b>${esc(f.name)}</b>: made ${esc(r.meta.created.slice(0,16).replace('T',' '))} UTC.`);
       for(const [co,st] of Object.entries(r.data.status||{}))if(st!=='ok'&&st!=='no login stored'){const i=st.indexOf(': '),t=i>0?st.slice(0,i):st,why=i>0?st.slice(i+2):'';msgs.push(`${esc(CO[co]||co)}: not updated, ${esc(SERR[t]||t)}${why?' (site said: '+esc(why)+')':''}.`)}
-      const sink=auto?[]:msgs;for(const x of r.data.files||[])handleRows(sheetRows(XLSX.read(x.csv.replace(/^﻿/,''),{type:'string',cellDates:true,raw:true})),x.src,x.name,sink)}
+      const sink=auto?[]:msgs;for(const x of r.data.files||[])handleRows(sheetRows(XLSX.read(x.csv.replace(/^﻿/,''),{type:'string',cellDates:true,raw:true})),x.src,x.name,sink,r.meta.created)}
     catch(e){msgs.push(`<b>${esc(f.name)}</b>: could not open it. ${/signature/.test(e.message)?'It was changed or not made by your server.':'It may be locked to a different key.'}`)}}
   save();renderAll();if(!auto)log(msgs.join('<br>'));showKey();return {msgs,got}}
 $('#encIn').addEventListener('change',async()=>{const fs=[...$('#encIn').files];$('#encIn').value='';if(!fs.length)return;
