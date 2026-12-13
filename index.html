@@ -118,7 +118,7 @@ form.inline label{font-size:13px;color:var(--mute);display:grid;gap:3px}
     <span class="row" style="gap:6px"><button id="syncGo" type="button">Refresh</button><button id="syncLock" type="button" hidden>Lock</button></span>
   </div>
   <div id="syncLine" class="note" style="margin-top:6px"></div>
-  <form id="autoUnlock" class="row" hidden style="margin-top:10px" autocomplete="off">
+  <form id="autoUnlock" class="row" hidden style="margin-top:10px"><input type="text" name="u" value="My money key" autocomplete="username" hidden aria-hidden="true">
     <input type="password" name="p" placeholder="Your passphrase" aria-label="Your passphrase" autocomplete="current-password" style="flex:1;min-width:180px">
     <button type="submit" class="pri">Open</button>
     <label class="note" style="flex-basis:100%"><input type="checkbox" name="keep" checked> Keep it open on this phone (your phone's screen lock protects it)</label>
@@ -234,7 +234,7 @@ form.inline label{font-size:13px;color:var(--mute);display:grid;gap:3px}
     <label><input type="file" data-src="bit" accept=".csv,.xls,.xlsx,.txt" multiple><b>Bit history</b><span>A CSV with date, name and amount (minus for money out)</span></label>
     <label><input type="file" id="encIn" accept=".menc,.json,application/json" multiple><b>Encrypted file you downloaded</b><span>Not needed normally: this page gets the latest files by itself.</span></label>
   </div>
-  <form id="unlock" class="row" hidden style="margin-top:12px" autocomplete="off">
+  <form id="unlock" class="row" hidden style="margin-top:12px"><input type="text" name="u" value="My money key" autocomplete="username" hidden aria-hidden="true">
     <input type="password" name="p" placeholder="Your passphrase" aria-label="Your passphrase" autocomplete="current-password" style="flex:1;min-width:200px">
     <button type="submit">Open the file</button><button type="button" id="unlockCancel">Cancel</button>
   </form>
@@ -259,7 +259,7 @@ form.inline label{font-size:13px;color:var(--mute);display:grid;gap:3px}
   <details id="keyBox"><summary>Your encryption key</summary>
     <p class="note">Your server locks every file with your public key, using post-quantum encryption (ML-KEM-768 with X25519, then AES-256). Only the secret key on this phone can open it, and your passphrase locks that key. Nobody else, Claude included, can open your files without it.</p>
     <div id="keyNone">
-      <form id="keyMake" class="row" autocomplete="off">
+      <form id="keyMake" class="row"><input type="text" name="u" value="My money key" autocomplete="username" hidden aria-hidden="true">
         <input type="password" name="a" placeholder="New passphrase, 12+ characters" aria-label="New passphrase" autocomplete="new-password" style="flex:1;min-width:200px">
         <input type="password" name="b" placeholder="Type it again" aria-label="Type the passphrase again" autocomplete="new-password" style="flex:1;min-width:200px">
         <button type="submit">Create my key</button>
@@ -273,6 +273,7 @@ form.inline label{font-size:13px;color:var(--mute);display:grid;gap:3px}
       <div class="row"><button id="keyCopy">Copy public key</button><button id="keyBackup">Download key backup</button><button id="keyLock" hidden>Lock now</button></div>
       <p class="note">The backup is still locked with your passphrase. Keep it somewhere safe, like your Google Drive.</p>
       <p id="srvPin" class="note"></p>
+      <details style="margin-top:6px"><summary class="note">Forgot the passphrase?</summary><p class="note">You can make a new key. This removes the old key from this phone. Files locked to the old key can't be opened any more, but the next daily runs fill your data in again.</p><button id="keyForget" type="button">Remove this key</button></details>
     </div>
     <div id="keyMsg" role="status" class="note"></div>
   </details>
@@ -699,6 +700,11 @@ $('#unlock').addEventListener('submit',async e=>{e.preventDefault();const p=e.ta
   try{secretKey=await MoneyE2E.unlockKey(getKey(),p.value)}catch(err){log('Wrong passphrase.');p.value='';return}
   p.value='';$('#unlock').hidden=true;const fs=pendingEnc;pendingEnc=[];openEnc(fs)});
 $('#unlockCancel').addEventListener('click',()=>{pendingEnc=[];$('#unlock').hidden=true;$('#unlock').elements.p.value='';log('')});
+let forgetArmed=false;
+$('#keyForget').addEventListener('click',async()=>{const b=$('#keyForget');if(!forgetArmed){forgetArmed=true;b.textContent='Tap again to remove the key';return}
+  forgetArmed=false;b.textContent='Remove this key';if(secretKey)secretKey.fill(0);secretKey=null;try{await idb('readwrite',st=>st.delete('open'))}catch(e){}
+  localStorage.removeItem(KKEY);localStorage.removeItem(SYNC);showKey();$('#autoUnlock').hidden=true;$('#keyBox').open=true;
+  keyMsg('Old key removed. Make a new key above, then copy the public key and send it to Claude.');syncMsg('Make a new key under Your encryption key at the bottom.')});
 $('#keyLock').addEventListener('click',()=>{lockNow();keyMsg('Locked. The passphrase is needed again.')});
 $('#keyMake').addEventListener('submit',async e=>{e.preventDefault();const f=e.target.elements;
   if(f.a.value!==f.b.value){keyMsg('The two passphrases are different.');return}
