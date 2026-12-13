@@ -1,5 +1,6 @@
 {
-  "signers": {
-    "04f496b45ea9": "GitHub daily run (Mizrahi)"
-  }
+    "signers":  {
+                    "04f496b45ea9":  "GitHub daily run (Mizrahi)",
+                    "a3fa561acc1b":  "Laptop (Isracard)"
+                }
 }
