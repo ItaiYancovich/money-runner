@@ -197,6 +197,7 @@ var DRY = process.argv.includes("--dry-run");
 var DAYS = +(process.env.MONEY_DAYS || 60);
 var OUT = process.env.MONEY_OUT_DIR || "/var/lib/money/out";
 var KEEP = +(process.env.MONEY_KEEP_DAYS || 30);
+var VISIBLE = process.env.MONEY_SHOW_BROWSER === "1";
 var KINDS = { mizrahi: ["bank", bankCsv], isracard: ["card", cardCsv] };
 async function scrape(company, credentials) {
   if (DRY) return (await Promise.resolve().then(() => (init_mock(), mock_exports))).mock(company);
@@ -205,10 +206,11 @@ async function scrape(company, credentials) {
     companyId: CompanyTypes[company],
     startDate: new Date(Date.now() - DAYS * 864e5),
     combineInstallments: false,
-    showBrowser: false,
+    showBrowser: VISIBLE,
     defaultTimeout: 9e4,
     executablePath: process.env.MONEY_CHROME || "/usr/bin/chromium-browser",
-    args: ["--disable-dev-shm-usage", "--no-first-run"]
+    // MONEY_SHOW_BROWSER=1 (laptop only, when a site refuses hidden Chrome): a real window, placed off screen.
+    args: ["--disable-dev-shm-usage", "--no-first-run", ...VISIBLE ? ["--window-position=-2400,-2400", "--window-size=1280,900"] : []]
   });
   try {
     return await s.scrape(credentials);

@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My money</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My money">
+<meta name="referrer" content="no-referrer">
+<meta name="x-viewer" content="money-runner"><meta name="description" content="A personal spending dashboard that reads bank and credit card export files in the browser. You load Excel or CSV exports, then see spending per month, spending pace within the month, where money goes by category, income against spending, unusual charges, recurring payments and checks for missing data. White page, dark ink and ultramarine charts, like a finance tracker or budget app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Hebrew:wght@400;600&family=Spectral:wght@500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#ecedf5);--mute:light-dark(#5d6170,#a3a7ba);--line:light-dark(#e3e5ec,#262a3d);--soft:light-dark(#f3f4f8,#161827);--acc:light-dark(#1d2bd8,#7d86ff);--inc:light-dark(#00a37a,#00a888);--warn:light-dark(#9a5b00,#fbb315);--bad:light-dark(#c62f30,#ff7a7b);--ok:light-dark(#0b7a1f,#3ccf55);--base:light-dark(#9aa0b2,#5b6078)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans Hebrew",system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+h1,h2,h3{font-family:Spectral,Georgia,serif;font-weight:500;line-height:1.08;margin:0}
+h1{font-size:clamp(30px,5.4vw,50px);max-width:22ch}
+h2{font-size:clamp(24px,3.6vw,32px);margin-bottom:6px}
+h3{font-size:20px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+header.top{border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+header.top .wrap{display:flex;gap:10px;align-items:center;justify-content:space-between;min-height:58px;flex-wrap:wrap;padding-block:8px}
+.brand{font-family:Spectral,serif;font-size:22px}
+.brand small{font:13px Inter,sans-serif;color:var(--mute);margin-inline-start:8px}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button,.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--soft);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+:root[data-theme=dark] button.pri{color:#0d0e18}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) button.pri{color:#0d0e18}}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+select,input,textarea{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:6px 10px}
+section{padding:34px 0;border-bottom:1px solid var(--line)}
+.lede{color:var(--mute);max-width:68ch;margin:4px 0 18px}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px;align-items:start;padding-top:26px}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:22px}
+.fig{border-top:2px solid var(--ink);padding-top:8px}
+.fig b{display:block;font:600 clamp(22px,3.4vw,30px)/1.1 Inter,sans-serif;font-variant-numeric:tabular-nums}
+.fig span{font-size:13px;color:var(--mute)}
+.fig.acc{border-color:var(--acc)}
+.chartbox{position:relative;width:100%}
+.chartbox svg{display:block;width:100%;overflow:visible}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 9px;border-radius:8px;white-space:nowrap;transform:translate(-50%,-110%);display:none;z-index:3;line-height:1.35}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:6px 0 4px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-inline-end:6px;vertical-align:-1px}
+.ax{font-size:12px;fill:var(--mute)}
+.grid{stroke:var(--line)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.sample{display:inline-block;font-size:13px;background:light-dark(#fff3d6,#3a2c05);color:var(--warn);padding:3px 10px;border-radius:99px;margin-top:10px}
+.checks{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.checks li{display:grid;grid-template-columns:30px minmax(0,1fr);gap:8px;padding:12px 14px;border:1px solid var(--line);border-radius:12px}
+.checks .ic{font-weight:700;font-size:18px;line-height:1.3}
+.ok .ic{color:var(--ok)}.warn .ic{color:var(--warn)}.bad .ic{color:var(--bad)}
+.checks small{display:block;color:var(--mute)}
+.bars{display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px}
+.bar .tr{height:16px;background:var(--soft);border-radius:4px;overflow:hidden}
+.bar .tr div{height:100%;background:var(--acc);border-radius:0 4px 4px 0}
+.bar .v{font-variant-numeric:tabular-nums;text-align:end;white-space:nowrap}
+.bar .d{font-size:12px;color:var(--mute);display:block}
+.up{color:var(--bad)}.down{color:var(--ok)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:start;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:13px}
+td.n{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pos{color:var(--inc)}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--soft);color:var(--mute);margin:2px 4px 0 0}
+.tag.w{background:light-dark(#fff3d6,#3a2c05);color:var(--warn)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.card{border:1px solid var(--line);border-radius:14px;padding:16px}
+.drop{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:760px){.drop{grid-template-columns:minmax(0,1fr)}}
+.drop label{display:block;border:1.5px dashed var(--line);border-radius:14px;padding:16px;cursor:pointer;min-height:110px}
+.drop label:hover{border-color:var(--acc)}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.drop b{display:block;font-size:17px}
+.drop span{font-size:14px;color:var(--mute)}
+.note{font-size:14px;color:var(--mute)}
+details{border:1px solid var(--line);border-radius:12px;padding:0 14px;margin-top:12px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+details[open]{padding-bottom:14px}
+ol.steps{padding-inline-start:20px;margin:6px 0}ol.steps li{margin:4px 0}
+form.inline{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;align-items:end}
+form.inline label{font-size:13px;color:var(--mute);display:grid;gap:3px}
+#log{font-size:14px;margin-top:10px}
+.cat-sel{min-height:34px;padding:2px 6px;font-size:13px;max-width:11em}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent;min-height:40px}
+.seg button[aria-pressed=true]{background:var(--acc);color:#fff}
+:root[data-theme=dark] .seg button[aria-pressed=true]{color:#0d0e18}
+.empty{color:var(--mute);font-size:15px;padding:8px 0}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.bar{grid-template-columns:minmax(0,7em) minmax(0,1fr) auto}}
+@media(prefers-reduced-motion:no-preference){.bar .tr div{transition:width .3s}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="brand">My money <small id="status">Loading</small></div>
+  <div class="row">
+    <label for="month" class="note">Month</label>
+    <select id="month" aria-label="Month to look at"></select>
+    <button class="pri" id="goLoad">Load files</button>
+  </div>
+</div></header>
+
+<main class="wrap">
+<div id="sync" class="card" style="margin:14px 0 4px">
+  <div class="row" style="justify-content:space-between;align-items:center;gap:8px">
+    <b>Daily update</b>
+    <span class="row" style="gap:6px"><button id="syncGo" type="button">Refresh</button><button id="syncLock" type="button" hidden>Lock</button></span>
+  </div>
+  <div id="syncLine" class="note" style="margin-top:6px"></div>
+  <form id="autoUnlock" class="row" hidden style="margin-top:10px" autocomplete="off">
+    <input type="password" name="p" placeholder="Your passphrase" aria-label="Your passphrase" autocomplete="current-password" style="flex:1;min-width:180px">
+    <button type="submit" class="pri">Open</button>
+    <label class="note" style="flex-basis:100%"><input type="checkbox" name="keep" checked> Keep it open on this phone (your phone's screen lock protects it)</label>
+  </form>
+  <div id="syncMsg" role="status" class="note" style="margin-top:6px"></div>
+</div>
+<div class="hero">
+  <div>
+    <h1 id="headline">Your spending this month</h1>
+    <p class="lede" id="sub"></p>
+    <span class="sample" id="sampleTag" hidden>Sample data. Load your own files to replace it.</span>
+    <div class="figs" id="figs"></div>
+  </div>
+  <div>
+    <h3>Spending through the month</h3>
+    <div class="legend"><span><i style="background:var(--acc)"></i>This month</span><span><i style="background:var(--base)"></i>Your usual month (average of earlier months)</span></div>
+    <div class="chartbox" id="paceBox"><svg id="pace" height="300" role="img" aria-label="Running total of spending by day of month"></svg><div class="tip"></div></div>
+  </div>
+</div>
+
+<section id="checks-sec">
+  <h2>Is anything missing?</h2>
+  <p class="lede">These checks compare your files with each other, so a charge or income that slipped through shows up here.</p>
+  <ul class="checks" id="checks"></ul>
+</section>
+
+<section>
+  <h2>Each month: money in and money out</h2>
+  <p class="lede" id="monthsLede"></p>
+  <div class="legend"><span><i style="background:var(--acc)"></i>Spent</span><span><i style="background:var(--inc)"></i>Came in</span></div>
+  <div class="chartbox" id="monBox"><svg id="mon" height="300" role="img" aria-label="Spending and income per month"></svg><div class="tip"></div></div>
+  <details><summary>Show as a table</summary><div class="scroll"><table id="monTable"></table></div></details>
+</section>
+
+<section>
+  <div class="two">
+    <div>
+      <h2>Where the money goes</h2>
+      <p class="lede" id="catLede"></p>
+      <div class="seg" role="group" aria-label="Period">
+        <button data-p="m" aria-pressed="true">This month</button><button data-p="3" aria-pressed="false">Last 3 months</button><button data-p="a" aria-pressed="false">All</button>
+      </div>
+      <div class="bars" id="cats" style="margin-top:14px"></div>
+    </div>
+    <div>
+      <h2>Where the money comes from</h2>
+      <p class="lede">Income in the same period, by source.</p>
+      <div class="bars" id="incs"></div>
+      <h3 style="margin-top:26px">Moved between your own accounts</h3>
+      <p class="note">Card bills paid from the bank, Bit moves and savings. These are not counted as spending or income, so nothing is counted twice.</p>
+      <div class="bars" id="internal"></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Unusual charges</h2>
+  <p class="lede">Charges that are large, higher than usual for that place, new and big, or look charged twice.</p>
+  <div class="scroll"><table class="stack" id="odd"></table></div>
+</section>
+
+<section>
+  <h2>Payments that repeat</h2>
+  <p class="lede">Places that charged you in at least 3 different months for about the same amount.</p>
+  <div class="scroll"><table class="stack" id="rec"></table></div>
+</section>
+
+<section id="bit">
+  <h2>Bit</h2>
+  <p class="lede">Bit has no export. Money people send you stays in your Bit balance, and payments larger than the balance are charged to your card. So add your Bit history here, or the dashboard only sees Bit money when it touches your card or bank.</p>
+  <div class="two">
+    <div class="card">
+      <h3>Bit balance now</h3>
+      <form class="inline" id="balForm">
+        <label>Balance (₪)<input id="bitBal" type="number" step="0.01" inputmode="decimal"></label>
+        <label>As of<input id="bitBalDate" type="date"></label>
+        <button type="submit">Save</button>
+      </form>
+      <p class="note" id="balNote"></p>
+    </div>
+    <div class="card">
+      <h3>Add a Bit transfer</h3>
+      <form class="inline" id="bitForm">
+        <label>Date<input name="d" type="date" required></label>
+        <label>Who or what<input name="w" required></label>
+        <label>Amount (₪)<input name="a" type="number" step="0.01" min="0" inputmode="decimal" required></label>
+        <label>Direction<select name="dir"><option value="out">I paid</option><option value="in">I got</option></select></label>
+        <button type="submit">Add</button>
+      </form>
+      <p class="note">Or load a Bit history file below (a CSV with date, name and amount).</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>All transactions</h2>
+  <div class="row" style="margin:10px 0 12px">
+    <input id="q" type="search" placeholder="Search a name or amount" aria-label="Search transactions" style="flex:1 1 220px">
+    <select id="fCat" aria-label="Filter by category"></select>
+    <select id="fSrc" aria-label="Filter by source"><option value="">All sources</option><option value="bank">Bank</option><option value="card">Card</option><option value="bit">Bit</option></select>
+  </div>
+  <p class="note">Change a category and every charge from the same place follows it.</p>
+  <div class="scroll"><table class="stack" id="txt"></table></div>
+  <div class="row" style="margin-top:10px"><button id="more" hidden>Show more</button><button id="undo" hidden>Undo last change</button></div>
+</section>
+
+<section id="load">
+  <h2>Load your data</h2>
+  <p class="lede">Files are read here, on your phone, and kept only in this browser. Loading a file twice, or files that overlap in dates, does not double anything.</p>
+  <div class="drop">
+    <label><input type="file" data-src="bank" accept=".xls,.xlsx,.csv,.html,.htm" multiple><b>Bank account file</b><span>Mizrahi Tefahot current account export (Excel)</span></label>
+    <label><input type="file" data-src="card" accept=".xls,.xlsx,.csv,.html,.htm" multiple><b>Credit card file</b><span>Isracard export, one or more months (Excel). Google Pay purchases are inside it.</span></label>
+    <label><input type="file" data-src="bit" accept=".csv,.xls,.xlsx,.txt" multiple><b>Bit history</b><span>A CSV with date, name and amount (minus for money out)</span></label>
+    <label><input type="file" id="encIn" accept=".menc,.json,application/json" multiple><b>Encrypted file you downloaded</b><span>Not needed normally: this page gets the latest files by itself.</span></label>
+  </div>
+  <form id="unlock" class="row" hidden style="margin-top:12px" autocomplete="off">
+    <input type="password" name="p" placeholder="Your passphrase" aria-label="Your passphrase" autocomplete="current-password" style="flex:1;min-width:200px">
+    <button type="submit">Open the file</button><button type="button" id="unlockCancel">Cancel</button>
+  </form>
+  <div id="log" role="status"></div>
+  <details><summary>How to get the files on your phone</summary>
+    <h3 style="margin-top:6px">Mizrahi Tefahot (bank)</h3>
+    <ol class="steps"><li>Open the Mizrahi site in your phone's browser (the app usually has no export) and sign in.</li><li>Go to the current account transactions page (עובר ושב).</li><li>Pick the longest date range it allows.</li><li>Tap the Excel export icon (ייצוא לאקסל) and save the file.</li><li>Come back here and load it as the bank account file.</li></ol>
+    <h3>Isracard (card)</h3>
+    <ol class="steps"><li>Open the Isracard site in your phone's browser and sign in.</li><li>Open the charges page (פירוט חיובים) for one billing month.</li><li>Tap the Excel export (ייצוא לאקסל) and save the file.</li><li>Repeat for earlier months. Each month is its own file, so load all of them.</li><li>Also export the next billing month, so charges not billed yet are counted.</li></ol>
+    <h3>Bit</h3>
+    <ol class="steps"><li>In the Bit app, open the history of transfers.</li><li>Take screenshots of the months you want, and send them to Claude to turn into a Bit CSV. Or add transfers one by one above.</li><li>Update the Bit balance above when you look at the dashboard.</li></ol>
+    <p class="note">The page reads the usual export layouts. It looks for a header row with a date column and an amount column (or debit and credit columns), so small layout changes still work. If a file reads wrong, the checks above say so.</p>
+  </details>
+  <details><summary>Paste rows instead of a file</summary>
+    <p class="note">Copy rows from Excel or Sheets, including the header row, and paste them here.</p>
+    <textarea id="paste" rows="6" style="width:100%"></textarea>
+    <div class="row" style="margin-top:8px">
+      <select id="pasteSrc" aria-label="Pasted rows are from"><option value="bank">Bank</option><option value="card">Card</option><option value="bit">Bit</option></select>
+      <button id="pasteGo">Read pasted rows</button>
+    </div>
+  </details>
+  <details id="keyBox"><summary>Your encryption key</summary>
+    <p class="note">Your server locks every file with your public key, using post-quantum encryption (ML-KEM-768 with X25519, then AES-256). Only the secret key on this phone can open it, and your passphrase locks that key. Nobody else, Claude included, can open your files without it.</p>
+    <div id="keyNone">
+      <form id="keyMake" class="row" autocomplete="off">
+        <input type="password" name="a" placeholder="New passphrase, 12+ characters" aria-label="New passphrase" autocomplete="new-password" style="flex:1;min-width:200px">
+        <input type="password" name="b" placeholder="Type it again" aria-label="Type the passphrase again" autocomplete="new-password" style="flex:1;min-width:200px">
+        <button type="submit">Create my key</button>
+      </form>
+      <p class="note">If you forget the passphrase, the files can't be opened. You would make a new key and give the server the new public key.</p>
+      <label class="row" style="margin-top:8px"><span>Or restore a key backup:</span> <input type="file" id="keyRestore" accept=".json,application/json,text/plain"></label>
+      <details style="margin-top:6px"><summary class="note">Paste a backup instead</summary><textarea id="keyPaste" rows="3" style="width:100%" placeholder="Paste the backup text here"></textarea><button id="keyPasteGo" type="button">Restore</button></details>
+    </div>
+    <div id="keyHave" hidden>
+      <p>Key id <b id="keyId"></b>. The server shows the same id when you give it the public key.</p>
+      <div class="row"><button id="keyCopy">Copy public key</button><button id="keyBackup">Download key backup</button><button id="keyLock" hidden>Lock now</button></div>
+      <p class="note">The backup is still locked with your passphrase. Keep it somewhere safe, like your Google Drive.</p>
+      <p id="srvPin" class="note"></p>
+    </div>
+    <div id="keyMsg" role="status" class="note"></div>
+  </details>
+  <details><summary>Start over</summary>
+    <p class="note">Removes every transaction, your category changes and the Bit balance from this browser.</p>
+    <button id="wipe">Remove all my data from this page</button> <span id="wipeNote" class="note"></span>
+  </details>
+</section>
+<p class="note" style="padding:20px 0 40px">Everything here is computed in your browser. The page only downloads your locked files from this site; nothing is sent anywhere. Encryption code: @noble/post-quantum 0.8.0 (ML-KEM-768, ML-DSA-65), built into this page.</p>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>var MoneyE2E=(()=>{var Te=Object.defineProperty;var uo=Object.getOwnPropertyDescriptor;var ho=Object.getOwnPropertyNames;var yo=Object.prototype.hasOwnProperty;var po=(t,e,r)=>e in t?Te(t,e,{enumerable:!0,configurable:!0,writable:!0,value:r}):t[e]=r;var mo=(t,e)=>{for(var r in e)Te(t,r,{get:e[r],enumerable:!0})},go=(t,e,r,n)=>{if(e&&typeof e=="object"||typeof e=="function")for(let o of ho(e))!yo.call(t,o)&&o!==r&&Te(t,o,{get:()=>e[o],enumerable:!(n=uo(e,o))||n.enumerable});return t};var bo=t=>go(Te({},"__esModule",{value:!0}),t);var C=(t,e,r)=>po(t,typeof e!="symbol"?e+"":e,r);var ai={};mo(ai,{createKey:()=>ii,fingerprint:()=>un,newSigner:()=>ri,openWith:()=>si,sealTo:()=>oi,unlockKey:()=>ci,util:()=>fi});function Ht(t){return t instanceof Uint8Array||ArrayBuffer.isView(t)&&t.constructor.name==="Uint8Array"&&"BYTES_PER_ELEMENT"in t&&t.BYTES_PER_ELEMENT===1}var se=t=>t?`"${t}" `:"",yn=(t,e)=>Object.prototype.hasOwnProperty.call(t,e);function at(t,e=""){if(typeof t!="number")throw new TypeError(se(e)+"expected number, got "+typeof t);if(!Number.isSafeInteger(t)||t<0)throw new RangeError(se(e)+"expected integer >= 0, got "+t);return t}function ke(t,e="outputLen"){if(at(t,e),t>=2**29)throw new RangeError(se(e)+"expected fewer than 2^29 bytes");return t}function _e(t,e=""){if(typeof t!="boolean")throw new TypeError(se(e)+"expected boolean, got type="+typeof t);return t}function Q(t,e,r=""){if(Ht(t)&&(e===void 0||t.length===e))return t;e!==void 0&&at(e,"length");let n=Ht(t),o=e!==void 0?` of length ${e}`:"",c=n?`length=${t.length}`:`type=${typeof t}`,s=se(r)+"expected Uint8Array"+o+", got "+c;throw n?new RangeError(s):new TypeError(s)}function pn(t){if(typeof t!="function"||typeof t.create!="function")throw new TypeError("expected hash wrapped by utils.createHasher");if(Object.prototype.hasOwnProperty.call(t,"tupleMode")&&t.tupleMode)throw new TypeError("expected a byte-stream hash");if(at(t.outputLen),at(t.blockLen),t.outputLen<1||t.blockLen<1)throw new Error("hash blockLen / outputLen must be >= 1")}var wo=(t,e)=>{if(t===null||typeof t!="object"||Array.isArray(t)||Object.prototype.toString.call(t)!=="[object Object]")throw new TypeError(se(e==="object"?"":e)+"expected object, got type="+typeof t)},Zn=(t,e)=>{if(wo(t,e),ArrayBuffer.isView(t))throw new TypeError(`"${e}" expected object, got ArrayBuffer view`);if(yn(t,"__proto__"))throw new TypeError(`"${e}.__proto__" is not allowed`)};function Wt(t,e=!0){if(e!==!0&&e!==!1)throw new TypeError('"checkFinished" expected boolean, got type='+typeof e);if(t.destroyed)throw new Error("hash was destroyed");if(e&&t.finished)throw new Error("digest() was already called")}function mn(t,e){Q(t,void 0,"output");let r=e.outputLen;if(!(t.length>=r))throw new RangeError('"output" expected length >= '+r)}function ie(t){return new Int32Array(t.buffer,t.byteOffset,Math.floor(t.byteLength/4))}function xo(...t){for(let e=0;e<t.length;e++)t[e].fill(0)}var me=new Uint8Array(new Uint32Array([287454020]).buffer)[0]===68;function Eo(t){return t<<24&4278190080|t<<8&16711680|t>>>8&65280|t>>>24&255}function Bo(t){for(let e=0;e<t.length;e++)t[e]=Eo(t[e]);return t}var Tt=me?t=>t:Bo,Vn=typeof Uint8Array.from([]).toHex=="function"&&typeof Uint8Array.fromHex=="function",Mo=Array.from({length:256},(t,e)=>e.toString(16).padStart(2,"0"));function ce(t){if(Q(t),Vn)return t.toHex();let e=[],r="";for(let n of t)e.push(Mo[n]),e.length===4096&&(r+=e.join(""),e.length=0);return r+e.join("")}function Gn(t){return t>=48&&t<=57?t-48:t>=65&&t<=70?t-55:t>=97&&t<=102?t-87:void 0}function gn(t){if(typeof t!="string")throw new TypeError("hex string expected, got "+typeof t);if(Vn)try{return Uint8Array.fromHex(t)}catch(o){throw o instanceof SyntaxError?new RangeError(o.message):o}let e=t.length,r=e/2;if(e%2)throw new RangeError("hex string expected, got unpadded hex of length "+e);let n=new Uint8Array(r);for(let o=0,c=0;o<r;o++,c+=2){let s=Gn(t.charCodeAt(c)),i=Gn(t.charCodeAt(c+1));if(s===void 0||i===void 0){let f=t[c]+t[c+1];throw new RangeError('hex string expected, got non-hex character "'+f+'" at index '+c)}n[o]=s*16+i}return n}function ge(...t){let e=0;for(let n=0;n<t.length;n++){let o=t[n];Q(o),e+=o.length}let r=new Uint8Array(e);for(let n=0,o=0;n<t.length;n++){let c=t[n];r.set(c,o),o+=c.length}return r}function Xn(t,e,r="opts",n=[]){Zn(t,"defaults"),e!==void 0&&Zn(e,r);let o=Object.assign(Object.create(null),t,e);if(e===void 0)return o;let c=Object.getPrototypeOf(e);if((c===Object.prototype||c===null)&&Object.getOwnPropertyNames(e).length===Object.keys(e).length)return o;for(let s of n.concat(Object.keys(t)))if(yn(e,s))Object.prototype.propertyIsEnumerable.call(e,s)||(o[s]=e[s]);else if(s in e){for(let i=c;i!==null;i=Object.getPrototypeOf(i))if(yn(i,s)){if(i===Object.prototype)break;throw new TypeError(`"${s}" option must be an own property`)}}return o}function Ao(t,e){try{return ke(t.outputLen),t.update(e).digest()}catch(r){throw t.destroy(),r}}function Wn(t){let e;try{return e=new Uint8Array(ke(t.outputLen)),t.digestInto(e),e}catch(r){throw e&&xo(e),t.destroy(),r}}function Qn(t,e,r,n=!1){let o=Uint8Array.prototype,c=Object.getPrototypeOf,s=ArrayBuffer.isView,i=Object.prototype.hasOwnProperty,f=Object.getOwnPropertyDescriptor(c(o),Symbol.toStringTag).get;return Object.freeze(Object.assign((a,u)=>n&&u!==void 0||!s(a)||c(a)!==o||f.call(a)!=="Uint8Array"||i.call(a,"length")||i.call(a,"buffer")||i.call(a,"byteOffset")||i.call(a,"byteLength")||a.length>e?t(a,u):r(a,a.length),t))}function Jn(t,e,r){let n=e(void 0);return t.outputLen=n.outputLen,t.blockLen=n.blockLen,t.canXOF=n.canXOF,t.create=o=>e(o),r&&Object.assign(t,r),Object.freeze(t)}function tr(t,e){return Jn((n,o)=>{let c=t(o);try{return c.update(n).digest()}catch(s){throw c.destroy(),s}},t,e)}function er(t,e){return Jn((n,o)=>Ao(t(o),n),t,e)}function Ie(t=32){at(t,"bytesLength");let e=typeof globalThis=="object"?globalThis.crypto:null;if(typeof e?.getRandomValues!="function")throw new Error("crypto.getRandomValues must be defined");if(t>65536)throw new RangeError(`"bytesLength" expected <= 65536, got ${t}`);return e.getRandomValues(new Uint8Array(t))}var bn=t=>({oid:Uint8Array.from([6,9,96,134,72,1,101,3,4,2,t])});/*! noble-curves - MIT License (c) 2022 Paul Miller (paulmillr.com) */function Re(t,e,r=()=>{}){if(!Array.isArray(t))throw new TypeError(`"${e}" expected array, got type=${typeof t}`);for(let n=0;n<t.length;n++)r(t[n],`${e}[${n}]`);return t}var Dt=(t,e,r)=>Q(t,e,r),fe=at;function $t(t,e="object"){if(t===null||typeof t!="object"||Array.isArray(t)||ArrayBuffer.isView(t)||Object.prototype.toString.call(t)!=="[object Object]")throw new TypeError(e==="object"?"expected valid options object":`"${e}" expected object, got type=${typeof t}`);return t}var nr=(t,e)=>Object.prototype.hasOwnProperty.call(t,e);function yt(t,e){let r=t;if(nr(r,e))return t[e];if(e in r){for(let n=Object.getPrototypeOf(r);n!==null;n=Object.getPrototypeOf(n))if(nr(n,e)){if(n===Object.prototype)return;throw new TypeError(`param "${String(e)}" is invalid: expected own property`)}}}function Ot(t,e){if(typeof t!="function")throw new TypeError(`"${e}" is invalid: expected function, got ${typeof t}`);return t}var or=ce,wn=(...t)=>ge(...t),sr=t=>gn(t),je=Ht,Le=t=>Ie(t),ve=BigInt(0),rr=BigInt(1),Oo=t=>t?`"${t}" `:"";function jt(t,e=""){if(typeof t!="boolean")throw new TypeError(Oo(e)+"expected boolean, got type="+typeof t);return t}function So(t){if(typeof t=="bigint"){if(!Yt(t))throw new RangeError("positive bigint expected, got "+t)}else fe(t);return t}function Ke(t,e=""){if(typeof t!="number"){let r=e&&`"${e}" `;throw new TypeError(r+"expected number, got type="+typeof t)}if(!Number.isSafeInteger(t)){let r=e&&`"${e}" `;throw new RangeError(r+"expected safe integer, got "+t)}}function ir(t){if(typeof t!="string")throw new TypeError("hex string expected, got "+typeof t);return t===""?ve:BigInt("0x"+t)}function ae(t){return ir(ce(t))}function zt(t){return ir(ce(Qt(Q(t)).reverse()))}function Ue(t,e){if(at(e),e===0)throw new Error("zero output length is invalid");t=So(t);let r=e*2,n=t.toString(16);if(n.length>r)throw new RangeError("number is too large");return gn(n.padStart(r,"0"))}function Fe(t,e){return Ue(t,e).reverse()}function Qt(t){return Uint8Array.from(Dt(t))}function cr(t){if(typeof t!="string")throw new TypeError("ascii string expected, got "+typeof t);return Uint8Array.from(t,(e,r)=>{let n=e.charCodeAt(0);if(e.length!==1||n>127)throw new RangeError(`string contains non-ASCII character "${t[r]}" with code ${n} at position ${r}`);return n})}function Yt(t){return typeof t=="bigint"&&ve<=t}function xn(t,e,r){return Yt(t)&&Yt(e)&&Yt(r)&&e<=t&&t<r}function Jt(t,e,r,n){if(!xn(e,r,n))throw new RangeError("expected valid "+t+": "+r+" <= n < "+n+", got "+e)}function En(t){if(t<ve)throw new Error("expected non-negative bigint, got "+t);return t===ve?0:t.toString(2).length}var fr=t=>(fe(t,"n"),(rr<<BigInt(t))-rr);function qt(t,e={},r={},n="object"){$t(t,n),$t(e,"fields"),$t(r,"optFields");function o(s,i,f){let l=n==="object"?`param "${String(s)}"`:`"${n}.${String(s)}"`,a;if(!f&&i==="function")a=t[s];else try{a=yt(t,s)}catch{throw new TypeError(`${l} is invalid: expected own property`)}if(f&&a===void 0)return;let u=typeof a;if(u!==i||a===null)throw new TypeError(`${l} is invalid: expected ${i}, got ${u}`)}let c=(s,i)=>Object.entries(s).forEach(([f,l])=>o(f,l,i));c(e,!1),c(r,!0)}/*! noble-curves - MIT License (c) 2022 Paul Miller (paulmillr.com) */var pt=BigInt(0),rt=BigInt(1),te=BigInt(2),ur=BigInt(3),Bn=BigInt(4),dr=BigInt(5),To=BigInt(7),hr=BigInt(8),ko=BigInt(9),_o=BigInt(15),yr=BigInt(16),Io=BigInt("0x10000000000000000");function nt(t,e){if(e<=pt)throw new Error("mod: expected positive modulus, got "+e);let r=t%e;return r>=pt?r:e+r}function vo(t,e,r){if(r<=rt)throw new Error("pow: expected modulus > 1, got "+r);if(typeof e!="bigint")throw new TypeError("invalid exponent: expected bigint, got "+typeof e);if(e<pt)throw new Error("invalid exponent, negatives unsupported");if(e===pt)return rt;if(e===rt)return t;let n=t%r;if(n<pt&&(n+=r),e<Io){let i=rt;for(;e>pt;)e&rt&&(i=i*n%r),n=n*n%r,e>>=rt;return i}let o=[];for(;e>pt;)o.push(Number(e&_o)),e>>=Bn;let c=new Array(16);c[0]=rt,c[1]=n;for(let i=2;i<16;i++)c[i]=c[i-1]*n%r;let s=c[o[o.length-1]];for(let i=o.length-2;i>=0;i--){s=s*s%r,s=s*s%r,s=s*s%r,s=s*s%r;let f=o[i];f!==0&&(s=s*c[f]%r)}return s}function _t(t,e,r){if(r<=rt)throw new Error("pow2: expected modulus > 1, got "+r);if(e<pt)throw new Error("pow2: expected non-negative exponent, got "+e);let n=t;for(;e-- >pt;)n*=n,n%=r;return n}function ar(t,e){if(t===pt)throw new Error("invert: expected non-zero number");if(e<=rt)throw new Error("invert: expected modulus > 1, got "+e);let r=nt(t,e),n=e,o=pt,c=rt;for(;r!==pt;){let i=n/r,f=n-r*i,l=o-c*i;n=r,r=f,o=c,c=l}if(n!==rt)throw new Error("invert: does not exist");return nt(o,e)}function Mn(t,e,r){let n=t;if(!n.eql(n.sqr(e),r))throw new Error("Cannot find square root")}function An(t,e){if((t&rt)===pt)throw new Error(e+": expected odd modulus, got "+t)}function pr(t,e){let r=t,n=(r.ORDER+rt)/Bn,o=r.pow(e,n);return Mn(r,o,e),o}function Ro(t,e){let r=t,n=(r.ORDER-dr)/hr,o=r.mul(e,te),c=r.pow(o,n),s=r.mul(e,c),i=r.mul(r.mul(s,te),c),f=r.mul(s,r.sub(i,r.ONE));return Mn(r,f,e),f}function jo(t){let e=De(t),r=mr(t),n=r(e,e.neg(e.ONE)),o=r(e,n),c=r(e,e.neg(n)),s=(t+To)/yr;return(i,f)=>{let l=i,a=l.pow(f,s),u=l.mul(a,n),d=l.mul(a,o),y=l.mul(a,c),b=l.eql(l.sqr(u),f),B=l.eql(l.sqr(d),f);a=l.cmov(a,u,b),u=l.cmov(y,d,B);let S=l.eql(l.sqr(u),f),j=l.cmov(a,u,S);return Mn(l,j,f),j}}function mr(t){if(t<ur)throw new Error("sqrt is not defined for small field");An(t,"tonelliShanks");let e=t-rt,r=0;for(;e%te===pt;)e/=te,r++;let n=te,o=De(t);for(;be(o,n)===1;)if(n++>1e3)throw new Error("Cannot find square root: probably non-prime P");if(r===1)return pr;let c=o.pow(n,e),s=(e+rt)/te;return function(f,l){let a=f;if(a.is0(l))return l;if(be(a,l)!==1)throw new Error("Cannot find square root");let u=r,d=a.mul(a.ONE,c),y=a.pow(l,e),b=a.pow(l,s);for(;!a.eql(y,a.ONE);){if(a.is0(y))throw new Error("Cannot find square root: probably non-prime P");let B=1,S=a.sqr(y);for(;!a.eql(S,a.ONE);)if(B++,S=a.sqr(S),B===u)throw new Error("Cannot find square root");let j=rt<<BigInt(u-B-1),R=a.pow(d,j);u=B,d=a.sqr(R),y=a.mul(y,d),b=a.mul(b,R)}return b}}function Lo(t){return An(t,"Fp.sqrt"),t%Bn===ur?pr:t%hr===dr?Ro:t%yr===ko?jo(t):mr(t)}var gr=(t,e)=>(nt(t,e)&rt)===rt,Ko=["create","isValid","is0","neg","inv","sqrt","sqr","eql","add","sub","mul","pow","div","addN","subN","mulN","sqrN"];function le(t){if($t(t,"field"),typeof t.ORDER!="bigint")throw new TypeError('param "ORDER" is invalid: expected bigint, got '+typeof t.ORDER);Ke(t.BYTES,"BYTES"),Ke(t.BITS,"BITS");for(let e of Ko)Ot(t[e],"field."+e);if(t.BYTES<1||t.BITS<1)throw new Error("invalid field: expected BYTES/BITS > 0");if(t.ORDER<=rt)throw new Error("invalid field: expected ORDER > 1, got "+t.ORDER);return t}function Ne(t,e,r=!1){le(t),Re(e,"nums"),jt(r,"passZero");let n=t,o=new Array(e.length).fill(r?n.ZERO:void 0),c=e.reduce((i,f,l)=>n.is0(f)?i:(o[l]=i,n.mul(i,f)),n.ONE),s=n.inv(c);return e.reduceRight((i,f,l)=>n.is0(f)?i:(o[l]=n.mul(i,o[l]),n.mul(i,f)),s),o}function be(t,e){le(t);let r=t;An(r.ORDER,"FpLegendre");let n=(r.ORDER-rt)/te,o=r.pow(e,n),c=r.eql(o,r.ONE),s=r.eql(o,r.ZERO),i=r.eql(o,r.neg(r.ONE));if(!c&&!s&&!i)throw new Error("invalid Legendre symbol result");return c?1:s?0:-1}function Uo(t,e){if(e!==void 0&&fe(e),t<=pt)throw new Error("invalid n length: expected positive n, got "+t);if(e!==void 0&&e<1)throw new Error("invalid n length: expected positive bit length, got "+e);let r=En(t);if(e!==void 0&&e<r)throw new Error(`invalid n length: expected nBitLength (${e}) >= bitLen(n) (${r})`);let n=e!==void 0?e:r,o=Math.ceil(n/8);return{nBitLength:n,nByteLength:o}}var lr=new WeakMap,Pe=class{constructor(e,r={}){C(this,"ORDER");C(this,"BITS");C(this,"BYTES");C(this,"isLE");C(this,"ZERO",pt);C(this,"ONE",rt);C(this,"_lengths");C(this,"_mod");if(e<=rt)throw new Error("invalid field: expected ORDER > 1, got "+e);let n;this.isLE=!1,qt(r,{},{BITS:"number",sqrt:"function",isLE:"boolean",allowedLengths:"object",modFromBytes:"boolean"});let o=yt(r,"BITS"),c=yt(r,"sqrt"),s=yt(r,"isLE"),i=yt(r,"allowedLengths"),f=yt(r,"modFromBytes");typeof o=="number"&&(n=o),typeof c=="function"&&Object.defineProperty(this,"sqrt",{value:c,enumerable:!0}),typeof s=="boolean"&&(this.isLE=s),i&&(this._lengths=Object.freeze(i.slice())),typeof f=="boolean"&&(this._mod=f);let{nBitLength:l,nByteLength:a}=Uo(e,n);if(a>2048)throw new Error("invalid field: expected ORDER of <= 2048 bytes");this.ORDER=e,this.BITS=l,this.BYTES=a,Object.freeze(this)}create(e){return nt(e,this.ORDER)}isValid(e){if(typeof e!="bigint")throw new TypeError("invalid field element: expected bigint, got "+typeof e);return pt<=e&&e<this.ORDER}is0(e){return e===pt}isValidNot0(e){return!this.is0(e)&&this.isValid(e)}isOdd(e){return(e&rt)===rt}neg(e){return nt(-e,this.ORDER)}eql(e,r){return e===r}sqr(e){return nt(e*e,this.ORDER)}add(e,r){return nt(e+r,this.ORDER)}sub(e,r){return nt(e-r,this.ORDER)}mul(e,r){return nt(e*r,this.ORDER)}pow(e,r){return vo(e,r,this.ORDER)}div(e,r){return nt(e*ar(r,this.ORDER),this.ORDER)}sqrN(e){return e*e}addN(e,r){return e+r}subN(e,r){return e-r}mulN(e,r){return e*r}inv(e){return ar(e,this.ORDER)}sqrt(e){let r=lr.get(this);return r||lr.set(this,r=Lo(this.ORDER)),r(this,e)}toBytes(e){return this.isLE?Fe(e,this.BYTES):Ue(e,this.BYTES)}fromBytes(e,r=!1){Dt(e),jt(r,"skipValidation");let{_lengths:n,BYTES:o,isLE:c,ORDER:s,_mod:i}=this;if(n){if(e.length<1||!n.includes(e.length)||e.length>o)throw new Error("Field.fromBytes: expected "+n+" bytes, got "+e.length);let l=new Uint8Array(o);l.set(e,c?0:l.length-e.length),e=l}if(e.length!==o)throw new Error("Field.fromBytes: expected "+o+" bytes, got "+e.length);let f=c?zt(e):ae(e);if(i&&(f=nt(f,s)),!r&&!this.isValid(f))throw new Error("invalid field element: outside of range 0..ORDER");return f}invertBatch(e){return Ne(this,e,!0)}cmov(e,r,n){return jt(n,"condition"),n?r:e}};function De(t,e={}){return Object.freeze(Pe.prototype),new Pe(t,e)}/*! noble-curves - MIT License (c) 2022 Paul Miller (paulmillr.com) */var Tn=BigInt(0),we=BigInt(1),Fo=BigInt(4),On=16,br=128,Po=5,wr=2**31;function qe(t){let e=t;if(typeof e!="function")throw new TypeError('"Point" expected constructor, got type='+typeof t);Ot(e.fromAffine,"Point.fromAffine"),Ot(e.fromBytes,"Point.fromBytes"),Ot(e.fromHex,"Point.fromHex"),$t(e.BASE,"Point.BASE"),$t(e.ZERO,"Point.ZERO"),le(e.Fp),le(e.Fn)}function Er(t,e){qe(t),Br(e,t);let r=Ne(t.Fp,e.map(n=>n.Z));return e.map((n,o)=>t.fromAffine(n.toAffine(r[o])))}function No(t,e,r=1){if(fe(t,"windowSize"),t<r||t>e)throw new RangeError("invalid window size, expected ["+r+".."+e+"], got W="+t)}function Do(t,e){let r=t*(4*e+128);if(r>wr)throw new RangeError("invalid window size: table would need ~"+Math.ceil(r/2**20)+" MiB, max "+wr/2**20+" MiB")}function zo(t,e){if(t!==void 0){Ot(t,"randomBytes");try{let r=t(e);if(!je(r)||r.length!==e)return}catch{return}return t}}function Br(t,e){Re(t,"points"),t.forEach((r,n)=>{if(!(r instanceof e))throw new Error("invalid point at index "+n)})}function qo(t,e,r){if(!Array.isArray(t))throw new Error("array of scalars expected");t.forEach((n,o)=>{if(!(r===void 0?e.isValid(n):Yt(n)&&n<r))throw new Error("invalid scalar at index "+o)})}var Mr=new WeakMap;function Sn(t){return Mr.get(t)||1}function Co(t,e){let r=t.double(),n=[t];for(let o=1;o<e;o++)n.push(n[o-1].add(r));return n}function Ho(t,e){let r=2**e,n=r/2,o=BigInt(r-1),c=[];for(;t>Tn;){let s=0;t&we&&(s=Number(t&o),s>=n&&(s-=r),t-=BigInt(s)),c.push(s),t>>=we}return c}function $o(t,e,r){let n=2**e,o=n/2,c=BigInt(n-1),s=BigInt(e),i=[];for(let f=0;f<r;f++){let l=Number(t&c);t>>=s,l>o&&(l-=n,t+=we),i.push(l)}if(t!==Tn)throw new Error("invalid wnaf");return i}function Yo(t,e,r){let n=0;for(let c of r)n=Math.max(n,c.length);let o=t;for(let c=n-1;c>=0;c--){c!==n-1&&(o=o.double());for(let s=0;s<r.length;s++){let i=r[s][c];if(i){let f=e[s][Math.abs(i)-1>>1];o=o.add(i<0?f.negate():f)}}}return o}var ze=class{constructor(e,r){C(this,"Point");C(this,"BASE");C(this,"ZERO");C(this,"randomBytes");C(this,"wnafPrecomputes",new WeakMap);C(this,"baseCanBeBlinded");C(this,"bits");qe(e),this.randomBytes=zo(r,On),this.Point=e,this.BASE=e.BASE,this.ZERO=e.ZERO,this.bits=e.Fn.BITS}buildWnafTable(e,r,n){let o=Math.ceil(n/r)+1,c=2**(r-1),s=[],i=e;for(let f=0;f<o;f++){let l=i;for(let a=0;a<c;a++)s.push(l),l=l.add(i);i=s[s.length-1].double()}return{W:r,bits:n,windows:o,comp:s}}wnafCachedCT(e,r){let{W:n,windows:o,comp:c}=e,s=2**(n-1),i=$o(r,n,o),f=this.ZERO,l=this.BASE;for(let a=0;a<o;a++){let u=i[a],d=a*s,y=Math.abs(u)-1,b=c[d];for(let S=1;S<s;S++)b=S===y?c[d+S]:b;let B=b.negate();u===0?l=l.add(c[d]):f=f.add(u<0?B:b)}return{p:f,f:l}}getWnafPrecomputes(e,r,n,o){let c=this.wnafPrecomputes.get(r),s=c?.find(i=>i.W===e&&i.bits===n);return s||(s=this.buildWnafTable(r,e,n),typeof o=="function"&&(s={...s,comp:o(s.comp)}),c||(c=[],this.wnafPrecomputes.set(r,c)),c.push(s)),s}assertPoint(e){if(!(e instanceof this.Point))throw new TypeError('"point" expected Point instance, got type='+typeof e)}validateMulInput(e,r){if(this.assertPoint(e),!xn(r,we,this.Point.Fn.ORDER))throw new Error("invalid scalar")}runCT(e,r,n,o){let c=Sn(e);return c===1?this.fixedWindowCT(e,r,n):this.wnafCachedCT(this.getWnafPrecomputes(c,e,n,o),r)}mulCT(e,r,n){return this.validateMulInput(e,r),this.runCT(e,r,this.bits,n)}mulCTBlinded(e,r,n){if(this.validateMulInput(e,r),this.randomBytes===void 0)throw new Error("randomBytes is required for scalar blinding");let o=this.Point.Fn.BITS+br,c=this.randomBytes(On);if(!je(c)||c.length!==On)throw new Error("randomBytes returned invalid byte array");c[0]=c[0]&63|128;let s=r+ae(c)*this.Point.Fn.ORDER;return this.runCT(e,s,o,n)}fixedWindowCT(e,r,n){let o=Po,c=1<<o,s=fr(o),i=new Array(c);i[0]=this.ZERO;for(let a=1;a<c;a++)i[a]=i[a-1].add(e);let f=Math.ceil(n/o),l=this.ZERO;for(let a=f-1;a>=0;a--){if(a!==f-1)for(let y=0;y<o;y++)l=l.double();let u=Number(r>>BigInt(a*o)&s),d=i[0];for(let y=1;y<c;y++)d=y===u?i[y]:d;l=l.add(d)}return{p:l,f:l}}shouldBlind(e,r){return this.randomBytes===void 0?!1:r===we?!0:e!==this.BASE?!1:(this.baseCanBeBlinded===void 0&&(this.baseCanBeBlinded=this.mulUnsafe(this.BASE,this.Point.Fn.ORDER).is0()),this.baseCanBeBlinded)}mulSecret(e,r,n,o){return this.shouldBlind(e,n)?this.mulCTBlinded(e,r,o):this.mulCT(e,r,o)}mulUnsafe(e,r,n){if(this.assertPoint(e),!Yt(r))throw new Error("invalid scalar");let o=Sn(e);if(o===1||r>=this.Point.Fn.ORDER)return Zo(this.Point,[e],[r],!0);let c=this.getWnafPrecomputes(o,e,this.bits,n);return this.wnafCachedCT(c,r).p}setWindowSize(e,r){this.assertPoint(e),No(r,this.bits);let n=Math.ceil((this.bits+br)/r)+1;Do(n*2**(r-1),this.Point.Fp.BYTES),Mr.set(e,r),this.wnafPrecomputes.delete(e)}hasWindowSize(e){return Sn(e)!==1}};function Zo(t,e,r,n=!1){if(qe(t),Br(e,t),jt(n,"allowOversized"),qo(r,t.Fn,n?t.Fn.ORDER**Fo:void 0),e.length!==r.length)throw new Error("arrays of points and scalars must have equal length");let o=e.map(s=>Co(s,4)),c=r.map(s=>Ho(s,4));return Yo(t.ZERO,o,c)}function xr(t,e,r){if(e){if(e.ORDER!==t)throw new Error("Field.ORDER must match order: Fp == p, Fn == n");return le(e),e}else return De(t,{isLE:r})}function Ar(t,e,r={},n){if(t!=="weierstrass"&&t!=="edwards")throw new Error('expected curve type "weierstrass" or "edwards"');if(n===void 0&&(n=t==="edwards"),!e||typeof e!="object")throw new Error(`expected valid ${t} CURVE object`);qt(r);let o=t==="weierstrass"?"b":"d",c={};for(let f of["p","n","h","Gx","Gy","a",o]){let l=yt(e,f);l!==void 0&&(c[f]=l)}for(let f of["p","n","h"]){let l=c[f];if(!(Yt(l)&&l!==Tn))throw new Error(`CURVE.${f} must be positive bigint`)}let s=xr(c.p,yt(r,"Fp"),n),i=xr(c.n,yt(r,"Fn"),n);for(let f of["Gx","Gy","a",o])if(!s.isValid(c[f]))throw new Error(`CURVE.${f} must be valid field element of CURVE.Fp`);return e=Object.freeze({...e,...c}),{CURVE:e,Fp:s,Fn:i}}function kn(t,e){return function(n){let o=t(n);return{secretKey:o,publicKey:e(o)}}}/*! noble-curves - MIT License (c) 2022 Paul Miller (paulmillr.com) */var Ce=BigInt(0),xe=BigInt(1),He=BigInt(2),Go=BigInt(4),Or=BigInt(8);function Vo(t,e,r,n){let o=t.sqr(r),c=t.sqr(n),s=t.add(t.mul(e.a,o),c),i=t.add(t.ONE,t.mul(e.d,t.mul(o,c)));return t.eql(s,i)}function Sr(t,e={}){qt(e,{},{FpFnLE:"boolean"},"extraOpts");let r=e,n=Ar("edwards",t,r,yt(r,"FpFnLE")),{Fp:o,Fn:c}=n,s=n.CURVE,{h:i}=s;if(be(o,s.a)!==1)throw new Error("edwards: CURVE.a must be a square in Fp for complete addition formulas");if(be(o,s.d)!==-1)throw new Error("edwards: CURVE.d must be a non-square in Fp for complete addition formulas");qt(r,{},{uvRatio:"function",randomBytes:"function"});let f=yt(r,"randomBytes")??Le,l=yt(r,"uvRatio"),a=He<<BigInt(o.BYTES*8)-xe;if(!o.isLE)throw new RangeError("edwards: Fp must be little-endian");if(o.ORDER>=a>>xe)throw new RangeError("edwards: Fp needs a spare top bit for the sign of x, use wider Fp");function u(D){if(!o.isOdd)throw new Error("Field does not have .isOdd()");return o.isOdd(D)}let d=l===void 0?(D,_)=>{try{return{isValid:!0,value:o.sqrt(o.div(D,_))}}catch{return{isValid:!1,value:Ce}}}:l;if(!Vo(o,s,s.Gx,s.Gy))throw new Error("bad curve params: generator point");let y=o.eql(s.a,o.neg(o.ONE))?D=>o.neg(D):o.eql(s.a,o.ONE)?D=>D:D=>o.mul(s.a,D);function b(D,_,A=!1){let k=A?xe:Ce;return Jt("coordinate "+D,_,k,o.ORDER),_}function B(D){if(!(D instanceof S))throw new Error("EdwardsPoint expected")}let L=class L{constructor(_,A,k,g){C(this,"X");C(this,"Y");C(this,"Z");C(this,"T");this.X=b("x",_),this.Y=b("y",A),this.Z=b("z",k,!0),this.T=b("t",g),Object.freeze(this)}static CURVE(){return s}static fromAffine(_){if(_ instanceof L)throw new Error("extended point not allowed");let{x:A,y:k}=_||{};return b("x",A),b("y",k),new L(A,k,o.ONE,o.mul(A,k))}static fromBytes(_,A=!1){let k=o.BYTES,{a:g,d:w}=s;_=Qt(Dt(_,k,"point")),jt(A,"zip215");let E=Qt(_),x=_[k-1];E[k-1]=x&-129;let m=zt(E),q=A?a:o.ORDER;Jt("point.y",m,Ce,q);let I=o.sqr(m),p=o.sub(I,o.ONE),h=o.sub(o.mulN(w,I),g),{isValid:U,value:F}=d(p,h);if(!U)throw new RangeError("bad point: invalid y coordinate");let O=u(F),v=(x&128)!==0;if(!A&&o.is0(F)&&v)throw new RangeError("bad point: x=0 and x_0=1");return v!==O&&(F=o.neg(F)),L.fromAffine({x:F,y:A?o.create(m):m})}static fromHex(_,A=!1){return L.fromBytes(sr(_),A)}get x(){return this.toAffine().x}get y(){return this.toAffine().y}precompute(_=6,A=!0){return jt(A,"isLazy"),R.setWindowSize(this,_),A||this.multiply(He),this}assertValidity(){let _=this,{a:A,d:k}=s;if(_.is0())throw new RangeError("bad point: ZERO");let{X:g,Y:w,Z:E,T:x}=_,m=o.sqr(g),q=o.sqr(w),I=o.sqr(E),p=o.sqr(I),h=o.mul(m,A),U=o.mul(o.add(h,q),I),F=o.add(p,o.mul(k,o.mul(m,q)));if(!o.eql(U,F))throw new RangeError("bad point: equation left != right (1)");let O=o.mul(g,w),v=o.mul(E,x);if(!o.eql(O,v))throw new RangeError("bad point: equation left != right (2)")}equals(_){B(_);let{X:A,Y:k,Z:g}=this,{X:w,Y:E,Z:x}=_,m=o.mul(A,x),q=o.mul(w,g),I=o.mul(k,x),p=o.mul(E,g);return o.eql(m,q)&&o.eql(I,p)}is0(){return this.equals(L.ZERO)}negate(){return new L(o.neg(this.X),this.Y,this.Z,o.neg(this.T))}double(){let{X:_,Y:A,Z:k}=this,g=o.sqr(_),w=o.sqr(A),E=o.mul(o.sqr(k),He),x=y(g),m=o.addN(_,A),q=o.sub(o.subN(o.sqr(m),g),w),I=o.addN(x,w),p=o.subN(I,E),h=o.subN(x,w),U=o.mul(q,p),F=o.mul(I,h),O=o.mul(q,h),v=o.mul(p,I);return new L(U,F,v,O)}add(_){B(_);let{d:A}=s,{X:k,Y:g,Z:w,T:E}=this,{X:x,Y:m,Z:q,T:I}=_,p=o.mul(k,x),h=o.mul(g,m),U=o.mul(o.mulN(E,A),I),F=o.mul(w,q),O=o.sub(o.subN(o.mulN(o.addN(k,g),o.addN(x,m)),p),h),v=o.subN(F,U),P=o.addN(F,U),N=o.sub(h,y(p)),z=o.mul(O,v),Z=o.mul(P,N),W=o.mul(O,N),G=o.mul(v,P);return new L(z,Z,G,W)}subtract(_){return B(_),this.add(_.negate())}multiply(_){if(!c.isValidNot0(_))throw new RangeError("invalid scalar: expected 1 <= sc < curve.n");let{p:A,f:k}=R.mulSecret(this,_,i,j);return j([A,k])[0]}multiplyUnsafe(_){if(!c.isValid(_))throw new RangeError("invalid scalar: expected 0 <= sc < curve.n");return _===Ce?L.ZERO:this.is0()||_===xe?this:R.mulUnsafe(this,_,j)}isSmallOrder(){return this.clearCofactor().is0()}isTorsionFree(){return R.mulUnsafe(this,s.n).is0()}toAffine(_){let A=this,k=_;if(k!=null&&typeof k!="bigint")throw new TypeError('"invertedZ" expected bigint, got type='+typeof k);let{X:g,Y:w,Z:E}=A,x=A.is0();k==null&&(k=x?o.create(Or):o.inv(E));let m=o.mul(g,k),q=o.mul(w,k),I=o.mul(E,k);if(x)return{x:o.ZERO,y:o.ONE};if(!o.eql(I,o.ONE))throw new Error("invZ was invalid");return{x:m,y:q}}clearCofactor(){return i===xe?this:i===He?this.double():i===Go?this.double().double():i===Or?this.double().double().double():this.multiplyUnsafe(i)}toBytes(){let{x:_,y:A}=this.toAffine(),k=o.toBytes(A);return k[k.length-1]|=u(_)?128:0,k}toHex(){return or(this.toBytes())}toString(){return`<Point ${this.is0()?"ZERO":this.toHex()}>`}};C(L,"BASE",new L(s.Gx,s.Gy,o.ONE,o.mul(s.Gx,s.Gy))),C(L,"ZERO",new L(o.ZERO,o.ONE,o.ONE,o.ZERO)),C(L,"Fp",o),C(L,"Fn",c);let S=L,j=D=>Er(S,D),R=new ze(S,f);return R.bits>=6&&S.BASE.precompute(6),Object.freeze(S.prototype),Object.freeze(S),S}/*! noble-curves - MIT License (c) 2022 Paul Miller (paulmillr.com) */var ee=BigInt(0),It=BigInt(1),$e=BigInt(2);function Tr(t,e){return t+e-(e>>It<<It)}function Xo(t){let e=BigInt(6)*t;return(r,n,o)=>{let c=n+o,i=((e+o-n)*r+n)%t;return{x_2:i,x_3:c-i}}}function Wo(t){qt(t,{P:"bigint",type:"string",adjustScalarBytes:"function",powPminus2:"function"},{randomBytes:"function",scalarMultBase:"function"});let e=t;return Object.freeze({...e,P:e.P,type:e.type,adjustScalarBytes:e.adjustScalarBytes,powPminus2:e.powPminus2,randomBytes:yt(e,"randomBytes"),scalarMultBase:yt(e,"scalarMultBase")})}function kr(t){let e=Wo(t),{P:r,type:n,adjustScalarBytes:o,powPminus2:c,randomBytes:s}=e,i=e.scalarMultBase,f=n==="x25519";if(!f&&n!=="x448")throw new Error("invalid type");let l=s===void 0?Le:s,a=f?255:448,u=Xo(r),d=f?32:56,y=BigInt(f?9:5),b=BigInt(f?121665:39081),B=f?$e**BigInt(254):$e**BigInt(447),S=f?BigInt(8)*($e**BigInt(251)-It):BigInt(4)*($e**BigInt(445)-It),j=B+S+It,R=h=>nt(h,r),L=D(y);function D(h){return Fe(R(h),d)}function _(h){let U=Qt(Dt(h,d,"uCoordinate"));return f&&(U[31]&=127),R(zt(U))}function A(h){return zt(o(Qt(Dt(h,d,"scalar"))))}let k=new Set(f?[ee,It,r-It,BigInt("325606250916557431795983626356110631294008115727848805560023387167927233504"),BigInt("39382357235489614581723060781553021112529911719440698176882885853963445705823")]:[ee,It,r-It]);function g(h,U){let F=_(U);if(k.has(F))throw new Error("invalid private or public key received");let O=m(F,A(h));if(O===ee)throw new Error("invalid private or public key received");return D(O)}function w(h){if(i===void 0)return g(h,L);let U=A(h);Jt("scalar",U,B,j);let F=R(i(U));if(F===ee)throw new Error("invalid private or public key received");return D(F)}let E=w,x=g;function m(h,U){Jt("u",h,ee,r),Jt("scalar",U,B,j);let F=U,O=r+h,v=It,P=ee,N=h,z=It,Z=F^F>>It;for(let $=BigInt(a-1);$>=ee;$--){let dt=Tr(r,Z>>$);({x_2:v,x_3:N}=u(dt,v,N)),{x_2:P,x_3:z}=u(dt,P,z);let V=v+P,st=R(V*V),St=v-P,gt=R(St*St),ht=st-gt,Bt=N+z,X=N-z,At=R(X*V),ft=R(Bt*St),J=At+ft,bt=At-ft;N=R(J*J),z=R(O*R(bt*bt)),v=R(st*gt),P=R(ht*(st+R(b*ht)))}let W=Tr(r,F);({x_2:v,x_3:N}=u(W,v,N)),{x_2:P,x_3:z}=u(W,P,z);let G=c(P);return R(v*G)}let q={secretKey:d,publicKey:d,seed:d},I=h=>(h=h===void 0?l(d):h,Dt(h,q.seed,"seed"),h),p={randomSecretKey:I};return Object.freeze(q),Object.freeze(p),Object.freeze({keygen:kn(I,E),getSharedSecret:x,getPublicKey:E,scalarMult:g,scalarMultBase:w,utils:p,GuBytes:L.slice(),lengths:q})}/*! noble-curves - MIT License (c) 2022 Paul Miller (paulmillr.com) */var _r=BigInt(0),Qo=BigInt(1),Ir=BigInt(2),Jo=BigInt(3),ts=BigInt(5),es=BigInt(8),Ye=BigInt("0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffed"),ns={p:Ye,n:BigInt("0x1000000000000000000000000000000014def9dea2f79cd65812631a5cf5d3ed"),h:es,a:BigInt("0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffec"),d:BigInt("0x52036cee2b6ffe738cc740797779e89800700a4d4141d8ab75eb4dca135978a3"),Gx:BigInt("0x216936d3cd6e53fec0a4e231fdd6dc5c692cc7609525a7b2c9562d608f25d51a"),Gy:BigInt("0x6666666666666666666666666666666666666666666666666666666666666658")};function jr(t){let e=BigInt(10),r=BigInt(20),n=BigInt(40),o=BigInt(80),c=Ye,i=t*t%c*t%c,f=_t(i,Ir,c)*i%c,l=_t(f,Qo,c)*t%c,a=_t(l,ts,c)*l%c,u=_t(a,e,c)*a%c,d=_t(u,r,c)*u%c,y=_t(d,n,c)*d%c,b=_t(y,o,c)*y%c,B=_t(b,o,c)*y%c,S=_t(B,e,c)*a%c;return{pow_p_5_8:_t(S,Ir,c)*t%c,b2:i}}function rs(t){return t[0]&=248,t[31]&=127,t[31]|=64,t}var vr=BigInt("19681161376707505956807079304988542015446066515923890162744021073123829784752");function os(t,e){let r=Ye,n=nt(e*e*e,r),o=nt(n*n*e,r),c=jr(t*o).pow_p_5_8,s=nt(t*n*c,r),i=nt(e*s*s,r),f=s,l=nt(s*vr,r),a=i===t,u=i===nt(-t,r),d=i===nt(-t*vr,r);return a&&(s=f),(u||d)&&(s=l),gr(s,r)&&(s=nt(-s,r)),{isValid:a||u,value:s}}var Rr=Sr(ns,{uvRatio:os});var Lr=(()=>{let t=Ye,e=r=>{let{pow_p_5_8:n,b2:o}=jr(r);return nt(_t(n,Jo,t)*o,t)};return kr({P:t,type:"x25519",powPminus2:e,adjustScalarBytes:rs,scalarMultBase:r=>{let n=nt(r,Rr.Fn.ORDER);if(n===_r)return _r;let o=Rr.BASE.multiply(n);return nt((o.Z+o.Y)*e(nt(o.Z-o.Y,t)),t)}})})();var Ze=(()=>{let t=new Int32Array(48);for(let e=0,r=1;e<24;e++)for(let n=0;n<7;n++)r=(r<<1^(r>>7)*113)&255,r&2&&(n===0?t[e]^=1:t[e+24]^=1<<(1<<n-1)-1);return t})(),Ur=new Int32Array(50),M=(t,e)=>t<<e|t>>>32-e;function Rn(t,e){let r=Ur,n,o,c,s,i,f,l,a,u,d,y,b,B,S,j,R,L,D,_,A,k,g,w,E,x,m;o=t[0]^t[10]^t[20]^t[30]^t[40],c=t[1]^t[11]^t[21]^t[31]^t[41],s=t[2]^t[12]^t[22]^t[32]^t[42],i=t[3]^t[13]^t[23]^t[33]^t[43],f=t[4]^t[14]^t[24]^t[34]^t[44],l=t[5]^t[15]^t[25]^t[35]^t[45],a=t[6]^t[16]^t[26]^t[36]^t[46],u=t[7]^t[17]^t[27]^t[37]^t[47],d=t[8]^t[18]^t[28]^t[38]^t[48],y=t[9]^t[19]^t[29]^t[39]^t[49];let q=24-e;for(let I=q&-2;I<24;I++){if(I<q)r.set(t);else{let p=t,h=r;b=M(i,1)^d,B=s^y,S=M(l,1)^o,j=f^c,R=M(u,1)^s,L=a^i,D=M(y,1)^f,_=d^l,A=M(c,1)^a,k=o^u,g=p[0]^b,w=M(p[12]^S,22),E=M(p[25]^L,22),x=M(p[37]^_,11),m=M(p[48]^A,7),n=g^w&E^Ze[I],h[0]=n,o=n,n=w^~E&x,h[2]=n,s=n,n=~E^(x|m),h[4]=n,f=n,n=x^m&g,h[6]=n,a=n,n=m^(g|w),h[8]=n,d=n,g=M(p[6]^D,14),w=M(p[18]^A,10),E=M(p[21]^B,2),x=M(p[33]^j,23),m=M(p[45]^L,31),n=g^w&E,h[10]=n,o^=n,n=w^(E|x),h[12]=n,s^=n,n=E^(~x|m),h[14]=n,f^=n,n=x^m&g,h[16]=n,a^=n,n=m^(g|w),h[18]=n,d^=n,g=M(p[3]^j,1),w=M(p[14]^R,3),E=M(p[27]^_,13),x=M(p[38]^A,4),m=M(p[40]^b,9),n=g^w&E,h[20]=n,o^=n,n=w^(E|x),h[22]=n,s^=n,n=E^x&m,h[24]=n,f^=n,n=x^(m|~g),h[26]=n,a^=n,n=m^(g|w),h[28]=n,d^=n,g=M(p[9]^k,14),w=M(p[10]^b,18),E=M(p[22]^S,5),x=M(p[35]^L,8),m=M(p[46]^D,28),n=g^(w|E),h[30]=n,o^=n,n=w^E&~x,h[32]=n,s^=n,n=E^x&m,h[34]=n,f^=n,n=x^(m|g),h[36]=n,a^=n,n=m^g&w,h[38]=n,d^=n,g=M(p[4]^R,31),w=M(p[17]^_,28),E=M(p[29]^k,20),x=M(p[31]^B,21),m=M(p[42]^S,1),n=g^w&E,h[40]=n,o^=n,n=w^(E|~x),h[42]=n,s^=n,n=E^(x|m),h[44]=n,f^=n,n=x^m&g,h[46]=n,a^=n,n=m^(g|w),h[48]=n,d^=n,g=p[1]^B,w=M(p[13]^j,22),E=M(p[24]^R,21),x=M(p[36]^D,10),m=M(p[49]^k,7),n=g^w&E^Ze[I+24],h[1]=n,c=n,n=w^~E&x,h[3]=n,i=n,n=~E^(x|m),h[5]=n,l=n,n=x^m&g,h[7]=n,u=n,n=m^(g|w),h[9]=n,y=n,g=M(p[7]^_,14),w=M(p[19]^k,10),E=M(p[20]^b,1),x=M(p[32]^S,22),m=M(p[44]^R,30),n=g^w&E,h[11]=n,c^=n,n=w^(E|x),h[13]=n,i^=n,n=E^(~x|m),h[15]=n,l^=n,n=x^m&g,h[17]=n,u^=n,n=m^(g|w),h[19]=n,y^=n,g=p[2]^S,w=M(p[15]^L,3),E=M(p[26]^D,12),x=M(p[39]^k,4),m=M(p[41]^B,9),n=g^w&E,h[21]=n,c^=n,n=w^(E|x),h[23]=n,i^=n,n=E^x&m,h[25]=n,l^=n,n=x^(m|~g),h[27]=n,u^=n,n=m^(g|w),h[29]=n,y^=n,g=M(p[8]^A,13),w=M(p[11]^B,18),E=M(p[23]^j,5),x=M(p[34]^R,7),m=M(p[47]^_,28),n=g^(w|E),h[31]=n,c^=n,n=w^E&~x,h[33]=n,i^=n,n=E^x&m,h[35]=n,l^=n,n=x^(m|g),h[37]=n,u^=n,n=m^g&w,h[39]=n,y^=n,g=M(p[5]^L,31),w=M(p[16]^D,27),E=M(p[28]^A,19),x=M(p[30]^b,20),m=M(p[43]^j,1),n=g^w&E,h[41]=n,c^=n,n=w^(E|~x),h[43]=n,i^=n,n=E^(x|m),h[45]=n,l^=n,n=x^m&g,h[47]=n,u^=n,n=m^(g|w),h[49]=n,y^=n}I++;{let p=r,h=t;b=M(i,1)^d,B=s^y,S=M(l,1)^o,j=f^c,R=M(u,1)^s,L=a^i,D=M(y,1)^f,_=d^l,A=M(c,1)^a,k=o^u,g=p[0]^b,w=M(p[12]^S,22),E=M(p[25]^L,22),x=M(p[37]^_,11),m=M(p[48]^A,7),n=g^w&E^Ze[I],h[0]=n,o=n,n=w^~E&x,h[2]=n,s=n,n=~E^(x|m),h[4]=n,f=n,n=x^m&g,h[6]=n,a=n,n=m^(g|w),h[8]=n,d=n,g=M(p[6]^D,14),w=M(p[18]^A,10),E=M(p[21]^B,2),x=M(p[33]^j,23),m=M(p[45]^L,31),n=g^w&E,h[10]=n,o^=n,n=w^(E|x),h[12]=n,s^=n,n=E^(~x|m),h[14]=n,f^=n,n=x^m&g,h[16]=n,a^=n,n=m^(g|w),h[18]=n,d^=n,g=M(p[3]^j,1),w=M(p[14]^R,3),E=M(p[27]^_,13),x=M(p[38]^A,4),m=M(p[40]^b,9),n=g^w&E,h[20]=n,o^=n,n=w^(E|x),h[22]=n,s^=n,n=E^x&m,h[24]=n,f^=n,n=x^(m|~g),h[26]=n,a^=n,n=m^(g|w),h[28]=n,d^=n,g=M(p[9]^k,14),w=M(p[10]^b,18),E=M(p[22]^S,5),x=M(p[35]^L,8),m=M(p[46]^D,28),n=g^(w|E),h[30]=n,o^=n,n=w^E&~x,h[32]=n,s^=n,n=E^x&m,h[34]=n,f^=n,n=x^(m|g),h[36]=n,a^=n,n=m^g&w,h[38]=n,d^=n,g=M(p[4]^R,31),w=M(p[17]^_,28),E=M(p[29]^k,20),x=M(p[31]^B,21),m=M(p[42]^S,1),n=g^w&E,h[40]=n,o^=n,n=w^(E|~x),h[42]=n,s^=n,n=E^(x|m),h[44]=n,f^=n,n=x^m&g,h[46]=n,a^=n,n=m^(g|w),h[48]=n,d^=n,g=p[1]^B,w=M(p[13]^j,22),E=M(p[24]^R,21),x=M(p[36]^D,10),m=M(p[49]^k,7),n=g^w&E^Ze[I+24],h[1]=n,c=n,n=w^~E&x,h[3]=n,i=n,n=~E^(x|m),h[5]=n,l=n,n=x^m&g,h[7]=n,u=n,n=m^(g|w),h[9]=n,y=n,g=M(p[7]^_,14),w=M(p[19]^k,10),E=M(p[20]^b,1),x=M(p[32]^S,22),m=M(p[44]^R,30),n=g^w&E,h[11]=n,c^=n,n=w^(E|x),h[13]=n,i^=n,n=E^(~x|m),h[15]=n,l^=n,n=x^m&g,h[17]=n,u^=n,n=m^(g|w),h[19]=n,y^=n,g=p[2]^S,w=M(p[15]^L,3),E=M(p[26]^D,12),x=M(p[39]^k,4),m=M(p[41]^B,9),n=g^w&E,h[21]=n,c^=n,n=w^(E|x),h[23]=n,i^=n,n=E^x&m,h[25]=n,l^=n,n=x^(m|~g),h[27]=n,u^=n,n=m^(g|w),h[29]=n,y^=n,g=M(p[8]^A,13),w=M(p[11]^B,18),E=M(p[23]^j,5),x=M(p[34]^R,7),m=M(p[47]^_,28),n=g^(w|E),h[31]=n,c^=n,n=w^E&~x,h[33]=n,i^=n,n=E^x&m,h[35]=n,l^=n,n=x^(m|g),h[37]=n,u^=n,n=m^g&w,h[39]=n,y^=n,g=M(p[5]^L,31),w=M(p[16]^D,27),E=M(p[28]^A,19),x=M(p[30]^b,20),m=M(p[43]^j,1),n=g^w&E,h[41]=n,c^=n,n=w^(E|~x),h[43]=n,i^=n,n=E^(x|m),h[45]=n,l^=n,n=x^m&g,h[47]=n,u^=n,n=m^(g|w),h[49]=n,y^=n}}}function Ge(t){let e=(t^t>>>1)&572662306;return t^=e^e<<1,e=(t^t>>>2)&202116108,t^=e^e<<2,e=(t^t>>>4)&15728880,t^=e^e<<4,e=(t^t>>>8)&65280,t^e^e<<8}function Kr(t){let e=(t^t>>>8)&65280;return t^=e^e<<8,e=(t^t>>>4)&15728880,t^=e^e<<4,e=(t^t>>>2)&202116108,t^=e^e<<2,e=(t^t>>>1)&572662306,t^e^e<<1}function jn(t,e){for(let r=0;r<e;r+=2){let n=Ge(t[r]),o=Ge(t[r+1]);t[r]=n&65535|o<<16,t[r+1]=n>>>16|o&4294901760}}function Ln(t,e){for(let r=0;r<e;r+=2){let n=t[r],o=t[r+1];t[r]=Kr(n&65535|o<<16),t[r+1]=Kr(n>>>16|o&4294901760)}}function ue(t){t[2]=~t[2],t[3]=~t[3],t[14]=~t[14],t[15]=~t[15],t[16]=~t[16],t[17]=~t[17],t[28]=~t[28],t[29]=~t[29],t[34]=~t[34],t[35]=~t[35],t[44]=~t[44],t[45]=~t[45]}function Kn(){for(let t=0;t<50;t++)Ur[t]=0}function Un(t,e){jn(t,50),ue(t),Rn(t,e),ue(t),Ln(t,50),Kn()}function Fr(t,e,r,n,o,c){jn(t,50),ue(t);for(let s=0;s<n;s++,r+=o){for(let i=0;i<o;i+=2){let f=Ge(e[r+i]),l=Ge(e[r+i+1]);t[i]^=f&65535|l<<16,t[i+1]^=f>>>16|l&4294901760}Rn(t,c)}ue(t),Ln(t,50),Kn()}var ss=Uint8Array.prototype.set,_n=t=>{if(at(t,"rounds"),t<1||t>24)throw new Error('"rounds" expected integer 1..24')};function Ve(t,e=24){if(!(t instanceof Uint32Array))throw new TypeError('"s" expected Uint32Array(50), got type='+typeof t);if(t.length!==50)throw new RangeError('"s" expected Uint32Array(50), got length='+t.length);_n(e),Un(ie(t),e)}var In=class t{constructor(e,r,n,o=!1,c=24){C(this,"state");C(this,"pos",0);C(this,"posOut",0);C(this,"finished",!1);C(this,"state32");C(this,"stateI32");C(this,"stateI32Src");C(this,"destroyed",!1);C(this,"blockLen");C(this,"suffix");C(this,"outputLen");C(this,"canXOF");C(this,"enableXOF",!1);C(this,"rounds");if(at(e,"blockLen"),at(r,"suffix"),at(c,"rounds"),_e(o,"enableXOF"),this.blockLen=e,this.suffix=r,this.outputLen=n,this.enableXOF=o,this.canXOF=o,this.rounds=c,at(n,"outputLen"),!(0<e&&e<200))throw new Error('"blockLen" must be 1..199');let s=new ArrayBuffer(200);this.state=new Uint8Array(s),this.state32=this.stateI32Src=new Uint32Array(s),this.stateI32=new Int32Array(s)}clone(){return this._cloneInto()}keccak(){let{state32:e,rounds:r}=this;this.stateI32Src!==e&&(this.stateI32=ie(e),this.stateI32Src=e),_n(r),Tt(e),Un(this.stateI32,r),Tt(e),this.posOut=0,this.pos=0}update(e){Wt(this),Q(e);let{blockLen:r,state:n,state32:o}=this,c=e.length,s=r%4===0&&e.byteOffset%4===0,i=r>>>2,f=s&&c>=r?ie(e):void 0,l=me&&r%8===0&&this.keccak===t.prototype.keccak;for(let a=0;a<c;){if(f!==void 0&&this.pos===0&&a%4===0&&c-a>=r){this.stateI32Src!==o&&(this.stateI32=ie(o),this.stateI32Src=o);let d=this.stateI32,y=Math.floor((c-a)/r);if(l&&y>=2){_n(this.rounds),Fr(d,f,a/4,y,i,this.rounds),a+=y*r,this.posOut=0;continue}for(let b=0,B=a/4;b<i;b++)d[b]^=f[B+b];a+=r,this.pos=r,this.keccak();continue}let u=Math.min(r-this.pos,c-a);for(let d=0;d<u;d++)n[this.pos++]^=e[a++];this.pos===r&&this.keccak()}return this}finish(){if(this.finished)return;this.finished=!0;let{state:e,suffix:r,pos:n,blockLen:o}=this;e[n]^=r,r&128&&n===o-1&&this.keccak(),e[o-1]^=128,this.keccak()}writeInto(e,r){Wt(this,!1),Q(e),this.finish();let n=this.state,{blockLen:o}=this;for(let c=0,s=r??e.length;c<s;){this.posOut>=o&&this.keccak();let i=Math.min(o-this.posOut,s-c);ss.call(e,n.subarray(this.posOut,this.posOut+i),c),this.posOut+=i,c+=i}return e}xofInto(e){if(!this.enableXOF)throw new Error("XOF is not enabled");return this.writeInto(e)}xof(e){return this.xofInto(new Uint8Array(ke(e,"bytes")))}digestInto(e){if(mn(e,this),this.finished)throw new Error("digest() was already called");this.writeInto(e,this.outputLen),this.destroy()}digest(){return Wt(this),Wn(this)}destroy(){this.destroyed=!0,this.state.fill(0)}_cloneInto(e){let{blockLen:r,suffix:n,outputLen:o,rounds:c,enableXOF:s}=this;return e||(e=new t(r,n,o,s,c)),e.blockLen=r,e.state32.set(this.state32),e.pos=this.pos,e.posOut=this.posOut,e.finished=this.finished,e.rounds=c,e.suffix=n,e.outputLen=o,e.enableXOF=s,e.canXOF=this.canXOF,e.destroyed=this.destroyed,e}};function is(t,e,r,n,o,c,s,i){for(let u=0;u<e;u++)c[u]=t[u];c[e]^=r;let f=(e>>>3)+1<<1,l=e>=n-8;l&&(c[n-1]^=128),Tt(s),jn(i,f),l||(i[(n>>>2)-1]=-2147483648),ue(i),Rn(i,24),ue(i),Ln(i,o+7>>>3<<1),Tt(s),Kn();let a=new Uint8Array(o);for(let u=0;u<o;u++)a[u]=c[u];return a}var vn=class t{constructor(e,r,n){C(this,"state");C(this,"pos",0);C(this,"posOut",0);C(this,"finished",!1);C(this,"state32");C(this,"stateI32");C(this,"destroyed",!1);C(this,"blockLen");C(this,"suffix");C(this,"outputLen");C(this,"canXOF",!1);this.blockLen=e,this.suffix=r,this.outputLen=n;let o=new ArrayBuffer(200);this.state=new Uint8Array(o),this.state32=new Uint32Array(o),this.stateI32=new Int32Array(o)}clone(){return this._cloneInto()}keccak(){let{state32:e}=this;Tt(e),Un(this.stateI32,24),Tt(e),this.posOut=0,this.pos=0}update(e){Wt(this),Q(e);let{blockLen:r,state:n,stateI32:o}=this,c=e.length,s=r>>>2,i=e.byteOffset%4===0&&c>=r?ie(e):void 0;for(let f=0;f<c;){if(i!==void 0&&this.pos===0&&f%4===0&&c-f>=r){let a=Math.floor((c-f)/r);if(me&&a>=2){Fr(o,i,f/4,a,s,24),f+=a*r,this.posOut=0;continue}for(let u=0,d=f/4;u<s;u++)o[u]^=i[d+u];f+=r,this.keccak();continue}let l=Math.min(r-this.pos,c-f);for(let a=0;a<l;a++)n[this.pos++]^=e[f++];this.pos===r&&this.keccak()}return this}digestInto(e){Wt(this),mn(e,this),this.finished=!0;let{state:r,suffix:n,pos:o,blockLen:c,outputLen:s}=this;r[o]^=n,r[c-1]^=128,this.keccak();for(let i=0;i<s;i++)e[i]=r[i];this.destroy()}digest(){Wt(this);let e=new Uint8Array(this.outputLen);return this.digestInto(e),e}destroy(){this.destroyed=!0,this.state.fill(0)}_cloneInto(e){let{blockLen:r,suffix:n,outputLen:o}=this;return e||(e=new t(r,n,o)),e.blockLen=r,e.state32.set(this.state32),e.pos=this.pos,e.posOut=this.posOut,e.finished=this.finished,e.suffix=n,e.outputLen=o,e.destroyed=this.destroyed,e}},cs=(t,e,r,n)=>{let o=tr(()=>new vn(e,t,r),n),c=new ArrayBuffer(200),s=new Uint8Array(c),i=new Uint32Array(c),f=new Int32Array(c),l=!1,a=(u,d)=>{let y=!l,b=y?c:new ArrayBuffer(200),B=y?s:new Uint8Array(b),S=y?i:new Uint32Array(b),j=y?f:new Int32Array(b);y&&(l=!0);try{return is(u,d,t,e,r,B,S,j)}finally{for(let R=0;R<50;R++)j[R]=0;y&&(l=!1)}};return Qn(o,e-1,a)};var ne=cs(6,136,32,bn(8));var fs=(t,e,r,n={})=>er((o={})=>(o=Xn({},o,"opts",["dkLen"]),new In(e,t,o.dkLen===void 0?r:o.dkLen,!0)),n);var Ee=fs(31,136,32,bn(12));/*! noble-post-quantum - MIT License (c) 2024 Paul Miller (paulmillr.com) */var ot=Q;var vt=Ie;function de(t,e="object"){if(t===null||typeof t!="object"||Array.isArray(t)||Object.prototype.toString.call(t)!=="[object Object]")throw new TypeError(e==="object"?"expected valid options object":`"${e}" expected object, got type=${typeof t}`);return t}function re(t,e){if(t=Q(t),e=Q(e),t.length!==e.length)return!1;let r=0;for(let n=0;n<t.length;n++)r|=t[n]^e[n];return r===0}function mt(t){return new Uint8Array(Q(t))}function as(t){if(Ht(t))throw new TypeError('"opts" expected object, got Uint8Array');if(ArrayBuffer.isView(t))throw new TypeError('"opts" expected object, got ArrayBuffer view');de(t,"opts")}var Pr=(t,e)=>Object.prototype.hasOwnProperty.call(t,e);function ls(t,e){if(Pr(t,e))return t[e];if(e in t){for(let r=Object.getPrototypeOf(t);r!==null;r=Object.getPrototypeOf(r))if(Pr(r,e)){if(r===Object.prototype)return;throw new TypeError(`"${e}" option must be an own property`)}}}var us=Object.freeze(["context"]),ds=Object.freeze(["context","extraEntropy"]);function Xe(t,e){as(t);for(let n of Object.keys(t))if(!e.includes(n)&&t[n]!==void 0)throw new TypeError('unexpected option "'+String(n)+'"; expected one of: '+e.join(", "));let r=Object.create(null);for(let n of e){let o=ls(t,n);o!==void 0&&(r[n]=o)}return Object.freeze(r)}function We(t,e=us){let r=Xe(t,e);return r.context!==void 0&&Q(r.context,void 0,"opts.context"),r}function Be(t,e=ds){let r=Xe(t,e);return r.context!==void 0&&Q(r.context,void 0,"opts.context"),r.extraEntropy!==!1&&r.extraEntropy!==void 0&&Q(r.extraEntropy,void 0,"opts.extraEntropy"),r}function Nr(t,...e){let r=o=>typeof o=="number"?o:o.bytesLen;for(let o=0;o<e.length;o++)at(r(e[o]),`lengths[${o}]`);let n=e.reduce((o,c)=>o+r(c),0);return{bytesLen:n,encode:o=>{let c=new Uint8Array(n);for(let s=0,i=0;s<e.length;s++){let f=e[s],l=r(f),a=typeof f=="number"?o[s]:f.encode(o[s]);Q(a,l,t),c.set(a,i),typeof f!="number"&&a.fill(0),i+=l}return c},decode:o=>{Q(o,n,t);let c=[];for(let s of e){let i=r(s),f=o.subarray(0,i);c.push(typeof s=="number"?f:s.decode(f)),o=o.subarray(i)}return c}}}function ct(...t){for(let e of t)if(Array.isArray(e))for(let r of e)r.fill(0);else e.fill(0)}var Dr=Uint8Array.of();function Fn(t,e=Dr){if(Q(t,void 0,"msg"),Q(e,void 0,"ctx"),e.length>255)throw new RangeError("context should be 255 bytes or less");return ge(new Uint8Array([0,e.length]),e,t)}var hs=Uint8Array.from([6,9,96,134,72,1,101,3,4,2]),ys={"060960864801650304020b":32,"060960864801650304020c":64};function Pn(t,e=0){if(typeof t!="function"||typeof t.create!="function")throw new TypeError('"hash" expected hash function, got type='+typeof t);pn(t),at(e,"requiredStrength");let r=t.oid;if(Q(r,void 0,"hash.oid"),!re(r.subarray(0,10),hs))throw new Error('"hash.oid" is invalid: expected NIST hash');let n=ys[ce(r)];if(n!==void 0&&t.outputLen!==n)throw new Error("Pre-hash XOF output length must be "+n+" bytes for this OID, got: "+t.outputLen);let o=t.outputLen*8/2;if(e>o)throw new Error("Pre-hash security strength too low: "+o+", required: "+e)}function Nn(t,e,r=Dr){if(Pn(t),Q(e,void 0,"msg"),Q(r,void 0,"ctx"),r.length>255)throw new RangeError("context should be 255 bytes or less");let{outputLen:n,oid:o}=t,c=Q(t(e),n,"hash(msg)");return ge(new Uint8Array([1,r.length]),r,o,c)}/*! noble-post-quantum - MIT License (c) 2024 Paul Miller (paulmillr.com) */var Y=256,H=3329,ps=1664,ms=3303,gs=17,lt=-3327,zr=512,bs=Object.freeze({512:Object.freeze({N:Y,Q:H,K:2,ETA1:3,ETA2:2,du:10,dv:4,RBGstrength:128}),768:Object.freeze({N:Y,Q:H,K:3,ETA1:2,ETA2:2,du:10,dv:4,RBGstrength:192}),1024:Object.freeze({N:Y,Q:H,K:4,ETA1:2,ETA2:2,du:11,dv:5,RBGstrength:256})}),rn=(()=>{let t=i=>{let f=(i%H+H)%H;return f>ps?f-H:f},e=new Uint16Array(128),r=1;for(let i=0;i<128;i++)e[i]=r,r=r*gs%H;let n=new Int16Array(128),o=0;for(let i=0;i<128;i++){let f=0;for(let a=0,u=i;a<7;a++,u>>=1)f=f<<1|u&1;let l=e[f];i===1&&(o=l),n[i]=t(l*65536)}let c=new Int16Array(128);for(let i=0;i<128;i++){let f=n[64+(i>>1)];c[i]=i&1?-f:f}let s=t(o*ms*65536);return{zetasMont:n,gammasMont:c,z1fMont:s}})();function Qe(t,e){let{zetasMont:r}=rn,n=0;for(let o=128;o>=8;o>>=2){let c=o>>1,s=o<<1;for(let i=0;i<Y;i+=s){let f=r[++n],l=n<<1,a=r[l],u=r[l+1];for(let d=e+i,y=e+i+c;d<y;d++){let b=d+c,B=d+o,S=B+c,j=t[d],R=t[b],L=t[B],D=t[S],_=Math.imul(L,f),A=_-Math.imul(Math.imul(_,lt)<<16>>16,H)>>16,k=Math.imul(D,f),g=k-Math.imul(Math.imul(k,lt)<<16>>16,H)>>16,w=j+A|0,E=j-A|0,x=R+g|0,m=R-g|0,q=Math.imul(x,a),I=q-Math.imul(Math.imul(q,lt)<<16>>16,H)>>16,p=Math.imul(m,u),h=p-Math.imul(Math.imul(p,lt)<<16>>16,H)>>16;t[d]=w+I|0,t[b]=w-I|0,t[B]=E+h|0,t[S]=E-h|0}}n+=Y/o}for(let o=0;o<Y;o+=4){let c=r[++n],s=e+o,i=t[s],f=t[s+2],l=Math.imul(f,c),a=l-Math.imul(Math.imul(l,lt)<<16>>16,H)>>16;t[s]=i+a|0,t[s+2]=i-a|0;let u=t[s+1],d=t[s+3],y=Math.imul(d,c),b=y-Math.imul(Math.imul(y,lt)<<16>>16,H)>>16;t[s+1]=u+b|0,t[s+3]=u-b|0}}function Dn(t,e){let{zetasMont:r,z1fMont:n}=rn,o=127;for(let i=0;i<Y;i+=4){let f=r[o--],l=e+i,a=t[l],u=t[l+2],d=u-a|0,y=Math.imul(d,f);t[l]=a+u|0,t[l+2]=y-Math.imul(Math.imul(y,lt)<<16>>16,H)>>16;let b=t[l+1],B=t[l+3],S=B-b|0,j=Math.imul(S,f);t[l+1]=b+B|0,t[l+3]=j-Math.imul(Math.imul(j,lt)<<16>>16,H)>>16}for(let i=4;i<=16;i<<=2){let f=i<<1,l=i<<2;for(let a=0,u=128/i-1;a<Y;a+=l,u--){let d=u<<1,y=d+1,b=r[y],B=r[d],S=r[u];for(let j=e+a,R=e+a+i;j<R;j++){let L=j+i,D=j+f,_=D+i,A=t[j],k=t[L],g=t[D],w=t[_],E=A+k|0,x=k-A|0,m=Math.imul(x,b),q=m-Math.imul(Math.imul(m,lt)<<16>>16,H)>>16,I=g+w|0,p=w-g|0,h=Math.imul(p,B),U=h-Math.imul(Math.imul(h,lt)<<16>>16,H)>>16;t[j]=E+I|0;let F=I-E|0,O=Math.imul(F,S);t[D]=O-Math.imul(Math.imul(O,lt)<<16>>16,H)>>16,t[L]=q+U|0;let v=U-q|0,P=Math.imul(v,S);t[_]=P-Math.imul(Math.imul(P,lt)<<16>>16,H)>>16}}}let c=r[3],s=r[2];for(let i=e,f=e+64;i<f;i++){let l=i+64,a=i+128,u=i+192,d=t[i],y=t[l],b=t[a],B=t[u],S=d+y|0,j=y-d|0,R=Math.imul(j,c),L=R-Math.imul(Math.imul(R,lt)<<16>>16,H)>>16,D=b+B|0,_=B-b|0,A=Math.imul(_,s),k=A-Math.imul(Math.imul(A,lt)<<16>>16,H)>>16,g=S+D|0,w=Math.imul(g,zr);t[i]=w-Math.imul(Math.imul(w,lt)<<16>>16,H)>>16;let E=D-S|0,x=Math.imul(E,n);t[a]=x-Math.imul(Math.imul(x,lt)<<16>>16,H)>>16;let m=L+k|0,q=Math.imul(m,zr);t[l]=q-Math.imul(Math.imul(q,lt)<<16>>16,H)>>16;let I=k-L|0,p=Math.imul(I,n);t[u]=p-Math.imul(Math.imul(p,lt)<<16>>16,H)>>16}}function qr(t,e,r,n){for(let o=0;o<128;o++){let c=n+(o<<1),s=e+o*3,i=r[c],f=r[c+1];t[s]=i,t[s+1]=i>>8|f<<4,t[s+2]=f>>4}}function Cr(t,e,r,n){for(let o=0;o<128;o++){let c=e+(o<<1),s=n+o*3,i=r[s],f=r[s+1],l=r[s+2],a=(i|(f&15)<<8)-H,u=(f>>4|l<<4)-H;t[c]=a+(a>>31&H),t[c+1]=u+(u>>31&H)}}function Hr(t,e,r,n,o){for(let c=0;c<128;c++){let s=e+(c<<1),i=n+c*3,f=r[i],l=r[i+1],a=r[i+2],u=f|(l&15)<<8,d=l>>4|a<<4;if(u>=H||d>=H)throw new Error(`ML-KEM.${o}: wrong publicKey modulus`);t[s]=u,t[s+1]=d}}function ws(t,e,r){for(let n=0;n<32;n++){let o=n<<3,c=e+n,s=(r[o]-833^r[o]-2497)>>>31,i=(r[o+1]-833^r[o+1]-2497)>>>31,f=(r[o+2]-833^r[o+2]-2497)>>>31,l=(r[o+3]-833^r[o+3]-2497)>>>31,a=(r[o+4]-833^r[o+4]-2497)>>>31,u=(r[o+5]-833^r[o+5]-2497)>>>31,d=(r[o+6]-833^r[o+6]-2497)>>>31,y=(r[o+7]-833^r[o+7]-2497)>>>31;t[c]=s|i<<1|f<<2|l<<3|a<<4|u<<5|d<<6|y<<7}}function xs(t,e,r){for(let n=0;n<32;n++){let o=n<<3,c=r+n,s=e[c];t[o]=-(s&1)&1665,t[o+1]=-(s>>1&1)&1665,t[o+2]=-(s>>2&1)&1665,t[o+3]=-(s>>3&1)&1665,t[o+4]=-(s>>4&1)&1665,t[o+5]=-(s>>5&1)&1665,t[o+6]=-(s>>6&1)&1665,t[o+7]=-(s>>7)&1665}}function Es(t,e,r){for(let n=0;n<128;n++){let o=n<<1,c=e+n,s=Math.imul(r[o],1260)+131068>>>18&15,i=Math.imul(r[o+1],1260)+131068>>>18&15;t[c]=s|i<<4}}function Bs(t,e,r){for(let n=0;n<128;n++){let o=n<<1,c=r+n,s=e[c];t[o]=Math.imul(s&15,H)+8>>>4,t[o+1]=Math.imul(s>>4,H)+8>>>4}}function Je(t){let e=(t<<10)+1664,r=Math.imul(e>>7,20158)>>19;return r+(3328-(e-Math.imul(r,H))>>>31)&1023}function Ms(t,e,r){for(let n=0;n<64;n++){let o=n<<2,c=e+n*5,s=Je(r[o]),i=Je(r[o+1]),f=Je(r[o+2]),l=Je(r[o+3]);t[c]=s,t[c+1]=s>>8|i<<2,t[c+2]=i>>6|f<<4,t[c+3]=f>>4|l<<6,t[c+4]=l>>2}}function As(t,e,r){for(let n=0;n<64;n++){let o=n<<2,c=r+n*5,s=e[c],i=e[c+1],f=e[c+2],l=e[c+3],a=e[c+4];t[o]=Math.imul(s|(i&3)<<8,H)+512>>>10,t[o+1]=Math.imul(i>>2|(f&15)<<6,H)+512>>>10,t[o+2]=Math.imul(f>>4|(l&63)<<4,H)+512>>>10,t[o+3]=Math.imul(l>>6|a<<2,H)+512>>>10}}function tn(t){let e=Math.imul(t,20159)+33554432>>26,r=t-Math.imul(e,H)|0;return r+(r>>31&H)|0}function nn(t){let e=Math.imul(t>>14,20159)+2048>>12,r=t-Math.imul(e,H)|0,n=Math.imul(r,20159)+33554432>>26;return r-Math.imul(n,H)|0}function Os(t){let e=nn(t);return e+(e>>31&H)|0}function Ss(t,e,r,n,o){let{gammasMont:c}=rn;for(let s=0;s<128;s++){let i=s<<1,f=e[r+i],l=e[r+i+1],a=n[o+i],u=n[o+i+1],d=Math.imul(l,u),y=d-Math.imul(Math.imul(d,lt)<<16>>16,H)>>16;t[i]=t[i]+Math.imul(f,a)+Math.imul(y,c[s])|0,t[i+1]=t[i+1]+Math.imul(f,u)+Math.imul(l,a)|0}}function $r(t,e,r){let{gammasMont:n}=rn;for(let o=0;o<r;o++){let c=o*Y,s=o*128;for(let i=0;i<128;i++){let f=Math.imul(t[c+(i<<1)+1],n[i]);e[s+i]=f-Math.imul(Math.imul(f,lt)<<16>>16,H)>>16}}}function Yr(t,e,r,n,o,c){for(let s=0;s<128;s++){let i=s<<1,f=e[i],l=e[i+1],a=r[n+i],u=r[n+i+1];t[i]=t[i]+Math.imul(f,a)+Math.imul(l,o[c+s])|0,t[i+1]=t[i+1]+Math.imul(f,u)+Math.imul(l,a)|0}}function Zr(t,e,r,n,o,c){for(let s=0;s<128;s++){let i=s<<1,f=0,l=0;for(let a=0;a<c;a++){let u=r+a*Y+i,d=a*Y+i,y=e[u],b=e[u+1],B=n[d],S=n[d+1];f=f+Math.imul(y,B)+Math.imul(b,o[a*128+s])|0,l=l+Math.imul(y,S)+Math.imul(b,B)|0}t[i]=nn(f),t[i+1]=nn(l)}}function Gr(t){for(let e=0;e<Y;e++)t[e]=nn(t[e])}function he(){let t=new Uint8Array(200);return{b:t,w:new Uint32Array(t.buffer)}}function on(t){Tt(t.w),Ve(t.w),Tt(t.w)}function Ts(t,e,r,n){let{b:o}=t;o.fill(0),o.set(e,0),o[32]=r,o[33]=6,o[71]=128,on(t),n.set(o.subarray(0,64))}function en(t,e,r,n){let{b:o}=t;o.fill(0),o.set(e,0),o.set(r,32),o[64]=6,o[71]=128,on(t),n.set(o.subarray(0,64))}function zn(t,e,r,n,o,c){let{b:s}=t;s.fill(0),s.set(n,0),s[32]=o,s[33]=c,s[34]=31,s[167]=128;let i=0;for(;i<Y;){on(t);let f=0;for(;f<168&&i<Y-1;f+=3){let l=s[f],a=s[f+1],u=s[f+2],d=l|(a&15)<<8,y=a>>4|u<<4;e[r+i]=d,i+=d-H>>>31,e[r+i]=y,i+=y-H>>>31}for(;f<168&&i<Y;f+=3){let l=s[f],a=s[f+1],u=s[f+2],d=l|(a&15)<<8;if(d<H){e[r+i++]=d;break}let y=a>>4|u<<4;y<H&&(e[r+i++]=y)}}}function ks(t,e,r){for(let n=0;n<32;n++){let o=n<<2,c=e+(n<<3),s=r[o]|r[o+1]<<8|r[o+2]<<16|r[o+3]<<24,i=(s&1431655765)+(s>>>1&1431655765);t[c]=(i&3)-(i>>>2&3),t[c+1]=(i>>>4&3)-(i>>>6&3),t[c+2]=(i>>>8&3)-(i>>>10&3),t[c+3]=(i>>>12&3)-(i>>>14&3),t[c+4]=(i>>>16&3)-(i>>>18&3),t[c+5]=(i>>>20&3)-(i>>>22&3),t[c+6]=(i>>>24&3)-(i>>>26&3),t[c+7]=(i>>>28&3)-(i>>>30&3)}}function qn(t,e,r,n,o){let{b:c}=t;c.fill(0),c.set(n,0),c[32]=o,c[33]=31,c[135]=128,on(t),ks(e,r,c)}function Vr(t,e,r,n){let o=0;for(let i=0;i<t.length;i++)o|=t[i]^e[i];let c=o-1>>31&255,s=new Uint8Array(32);for(let i=0;i<32;i++)s[i]=n[i]^c&(r[i]^n[i]);return s}function _s(t,e){let{K:r,ETA1:n,du:o,dv:c}=t,{cPackU:s,uDecompU:i,cPackV:f,uDecompV:l,cbd1:a}=e,u=384*r,d=u+32,y=2*u+96,b=32*o,B=32*c,S=r*b+B,j=32,R=64,L=(A,k,g,w,E,x)=>{let m=new Int32Array(r*Y),q=new Int32Array(r*128),I=new Int32Array(Y),p=new Int32Array(Y),h=k===null?new Int32Array(Y):null,U=n===3?new Uint8Array(192):void 0;try{for(let O=0;O<r;O++)a(x,m,O*Y,E,O,U),Qe(m,O*Y);$r(m,q,r);let F=new Uint8Array(S);for(let O=0;O<r;O++){if(k!==null)Zr(I,k,O*r*Y,m,q,r);else{I.fill(0);for(let v=0;v<r;v++)zn(x,h,0,g,O,v),Yr(I,h,m,v*Y,q,v*128);Gr(I)}Dn(I,0),qn(x,p,0,E,r+O);for(let v=0;v<Y;v++)I[v]=tn(I[v]+p[v]|0);s(F,O*b,I)}Zr(I,A,0,m,q,r),Dn(I,0),qn(x,p,0,E,2*r);for(let O=0;O<Y;O++)I[O]=I[O]+p[O]|0;xs(p,w,0);for(let O=0;O<Y;O++)I[O]=tn(I[O]+p[O]|0);return f(F,r*b,I),F}finally{m.fill(0),q.fill(0),I.fill(0),p.fill(0),h!==null&&h.fill(0),U!==void 0&&U.fill(0)}},D=(A,k)=>{let g=new Int32Array(Y),w=new Int32Array(Y),E=new Int32Array(Y);try{for(let m=0;m<r;m++)i(w,A,m*b),Qe(w,0),Cr(E,0,k,m*384),Ss(g,E,0,w,0);Gr(g),Dn(g,0),l(w,A,r*b);for(let m=0;m<Y;m++)w[m]=tn(w[m]-g[m]|0);let x=new Uint8Array(j);return ws(x,0,w),x}finally{g.fill(0),w.fill(0),E.fill(0)}},_=Object.freeze({secretKey:y,publicKey:d,cipherText:S,seed:R,msg:j,msgRand:j});return Object.freeze({info:Object.freeze({type:"ml-kem"}),lengths:_,keygen:A=>{let k=A===void 0,g=k?vt(R):A,w=he(),E=new Uint8Array(64),x=new Int32Array(r*Y),m=new Int32Array(r*128),q=new Int32Array(Y),I=new Int32Array(Y),p=new Int32Array(Y),h=n===3?new Uint8Array(192):void 0,U;try{ot(g,R,"seed"),Ts(w,g.subarray(0,32),r,E);let F=E.subarray(0,32),O=E.subarray(32,64),v=new Uint8Array(d),P=new Uint8Array(y);for(let N=0;N<r;N++){a(w,x,N*Y,O,N,h),Qe(x,N*Y);let z=N*Y;for(let Z=0;Z<Y;Z++)x[z+Z]=tn(x[z+Z]);qr(P,N*384,x,z)}$r(x,m,r);for(let N=0;N<r;N++){a(w,q,0,O,r+N,h),Qe(q,0),p.fill(0);for(let z=0;z<r;z++)zn(w,I,0,F,z,N),Yr(p,I,x,z*Y,m,z*128);for(let z=0;z<Y;z++)p[z]=Os(p[z]+q[z]|0);qr(v,N*384,p,0)}return v.set(F,u),U=ne(v),P.set(v,u),P.set(U,u+d),P.set(g.subarray(32,64),y-32),{publicKey:v,secretKey:P}}finally{w.b.fill(0),E.fill(0),x.fill(0),m.fill(0),q.fill(0),I.fill(0),p.fill(0),h!==void 0&&h.fill(0),U!==void 0&&U.fill(0),k&&g.fill(0)}},getPublicKey:A=>(ot(A,y,"secretKey"),Uint8Array.from(A.subarray(u,u+d))),encapsulate:(A,k)=>{let g=k===void 0,w=g?vt(j):k,E=he(),x=new Uint8Array(64),m=new Int32Array(r*Y);try{A=mt(ot(A,d,"publicKey")),ot(w,j,"message");for(let I=0;I<r;I++)Hr(m,I*Y,A,I*384,"encapsulate");return en(E,w,ne(A),x),{cipherText:L(m,null,A.subarray(u),w,x.subarray(32,64),E),sharedSecret:mt(x.subarray(0,32))}}finally{E.b.fill(0),x.fill(0),m.fill(0),g&&w.fill(0)}},decapsulate:(A,k)=>{ot(k,y,"secretKey"),A=mt(ot(A,S,"cipherText"));let g=k.subarray(u,u+d),w=k.subarray(u+d,y-32);if(!re(ne(g),w))throw new Error("invalid secretKey: hash check failed");let E=k.subarray(y-32,y),x=he(),m=new Uint8Array(64),q=new Int32Array(r*Y),I,p,h;try{I=D(A,k),en(x,I,w,m);for(let U=0;U<r;U++)Cr(q,U*Y,g,U*384);return p=L(q,null,g.subarray(u),I,m.subarray(32,64),x),h=Ee.create({dkLen:32}).update(E).update(A).digest(),Vr(A,p,m.subarray(0,32),h)}finally{x.b.fill(0),m.fill(0),q.fill(0),I!==void 0&&I.fill(0),p!==void 0&&p.fill(0),h!==void 0&&h.fill(0)}},prepare:A=>{ot(A,d,"publicKey");let k=mt(A),g=new Int32Array(r*Y);for(let I=0;I<r;I++)Hr(g,I*Y,k,I*384,"prepare");let w=ne(k),E=new Int32Array(r*r*Y),x=k.subarray(u),m=he();try{for(let I=0;I<r;I++)for(let p=0;p<r;p++)zn(m,E,(I*r+p)*Y,x,I,p)}finally{m.b.fill(0)}let q=!1;return Object.freeze({publicKey:k,encapsulate:I=>{if(q)throw new Error("ML-KEM.encapsulate: prepared key used after clean()");let p=I===void 0,h=p?vt(j):I,U=he(),F=new Uint8Array(64);try{return ot(h,j,"message"),en(U,h,w,F),{cipherText:L(g,E,null,h,F.subarray(32,64),U),sharedSecret:mt(F.subarray(0,32))}}finally{U.b.fill(0),F.fill(0),p&&h.fill(0)}},decapsulate:(I,p)=>{if(q)throw new Error("ML-KEM.decapsulate: prepared key used after clean()");ot(p,y,"secretKey"),I=mt(ot(I,S,"cipherText"));let h=p.subarray(u,u+d),U=p.subarray(u+d,y-32);if(!re(h,k)||!re(U,w))throw new Error("ML-KEM.decapsulate: secretKey does not match prepared publicKey");let F=p.subarray(y-32,y),O=he(),v=new Uint8Array(64),P,N,z;try{return P=D(I,p),en(O,P,w,v),N=L(g,E,null,P,v.subarray(32,64),O),z=Ee.create({dkLen:32}).update(F).update(I).digest(),Vr(I,N,v.subarray(0,32),z)}finally{O.b.fill(0),v.fill(0),P!==void 0&&P.fill(0),N!==void 0&&N.fill(0),z!==void 0&&z.fill(0)}},clean:()=>{q||(g.fill(0),E.fill(0),q=!0)}})}})}var Xr=_s(bs[768],{cPackU:Ms,uDecompU:As,cPackV:Es,uDecompV:Bs,cbd1:qn});/*! noble-post-quantum - MIT License (c) 2024 Paul Miller (paulmillr.com) */var Is=(t,e)=>{let r=de(t,e);return de(r.lengths,`${e}.lengths`),Ot(r.keygen,`${e}.keygen`),Ot(r.getPublicKey,`${e}.getPublicKey`),Ot(r.encapsulate,`${e}.encapsulate`),Ot(r.decapsulate,`${e}.decapsulate`),r};function vs(t,e=!1){let r=de(t,"curve");de(r.lengths,"curve.lengths"),Ot(r.keygen,"curve.keygen"),Ot(r.getPublicKey,"curve.getPublicKey"),jt(e,"allowZeroKey");let n=t.lengths,o=t.keygen;if(e){if(!("getSharedSecret"in t&&"sign"in t&&"verify"in t))throw new Error("allowZeroKey requires a Weierstrass curve");let s=t.Point.Fn;o=(i=vt(n.seed))=>{Q(i,n.seed,"seed");let f=s.isLE?zt(i):ae(i),l=s.toBytes(s.create(f));return{secretKey:l,publicKey:t.getPublicKey(l)}}}return{lengths:{secretKey:n.secretKey,publicKey:n.publicKey,seed:n.seed},keygen:c=>{let s=o(c);return{secretKey:c!==void 0&&s.secretKey.buffer===c.buffer?mt(s.secretKey):s.secretKey,publicKey:s.publicKey}},getPublicKey:c=>t.getPublicKey(c)}}function Rs(t,e=!1){let r=vs(t,e);if(!t.getSharedSecret)throw new Error("wrong curve");let n=Object.prototype.hasOwnProperty.call(t.lengths,"publicKeyHasPrefix")&&t.lengths.publicKeyHasPrefix===!0,o=(c,s)=>{let i=t.getSharedSecret(s,c);return n?i.subarray(1):i};return{lengths:{...r.lengths,msg:r.lengths.seed,cipherText:r.lengths.publicKey},keygen:r.keygen,getPublicKey:r.getPublicKey,encapsulate(c,s=vt(t.lengths.seed)){let i=mt(s),f;try{f=r.keygen(i).secretKey;let l=o(c,f),a=t.getPublicKey(f);return{sharedSecret:l,cipherText:a}}finally{ct(i),f&&ct(f)}},decapsulate:o}}function ye(t,e){let r=at(t,e);if(r===0)throw new RangeError(`"${e}" expected integer greater than 0, got 0`);return r}function Me(t,e){let r=Nr(e,...t.map(n=>{if(typeof n.lengths[e]!="number")throw new Error("wrong length: "+e);return ye(n.lengths[e],e)}));return ye(r.bytesLen,e),r}function js(t){return(e,r)=>t(e,{dkLen:at(r,"seedLen")})}function Ls(t,e,...r){let n=e,o=r,c=Me(o,"seed"),s=Me(o,"publicKey"),i=ye(t===void 0?c.bytesLen:t,"realSeedLen");function f(a){Q(a,i);let u=n(a,c.bytesLen),d=u.buffer===a.buffer?mt(u):u,y=[],b=[],B=[],S=[],j=!1;try{for(let R of c.decode(d))y.push(mt(R));for(let R=0;R<o.length;R++){let L=o[R].keygen(y[R]);b.push(L.secretKey),B.push(mt(L.secretKey)),S.push(L.publicKey)}return j=!0,{secretKey:B,publicKey:S}}finally{ct(d,y,b),j||ct(B)}}let l=a=>{let u=a===void 0?vt(i):mt(a),d;try{let{publicKey:y,secretKey:b}=f(u);try{d={secretKey:u,publicKey:s.encode(y)}}finally{ct(y,b)}return d}finally{d||ct(u)}};return{info:{lengths:{seed:i,publicKey:s.bytesLen,secretKey:i}},getPublicKey:a=>{Q(a,i,"secretKey");let u=l(a);return ct(u.secretKey),u.publicKey},keygen:l,expandDecapsulationKey:f,realSeedLen:i}}function Ks(t,e,r,n,...o){if(t!==void 0&&ye(t,"realSeedLen"),e!==void 0&&ye(e,"realMsgLen"),typeof r!="function")throw new TypeError('"expandSeed" expected function, got type='+typeof r);if(typeof n!="function")throw new TypeError('"combiner" expected function, got type='+typeof n);let c=n,s=o;if(s.length===0)throw new RangeError("combineKEMS requires at least one KEM");for(let b=0;b<s.length;b++)Is(s[b],`kems[${b}]`);let i=Ls(t,r,...s),f=Me(s,"cipherText"),l=Me(s,"publicKey"),a=Me(s,"msg"),u=ye(e===void 0?a.bytesLen:e,"realMsgLen"),d=Object.freeze({...i.info.lengths,msg:u,msgRand:a.bytesLen,cipherText:f.bytesLen}),y=(b,B,S)=>{let j=c(b,B,S);try{return mt(Q(j,u,"sharedSecret"))}catch(R){if(Ht(j)){let L=_=>j.buffer===_.buffer&&j.byteOffset<_.byteOffset+_.byteLength&&_.byteOffset<j.byteOffset+j.byteLength;b.some(L)||B.some(L)||ct(j)}throw R}};return Object.freeze({lengths:d,getPublicKey:i.getPublicKey,keygen:i.keygen,encapsulate(b,B=vt(a.bytesLen)){let S=l.decode(b),j=a.decode(B),R=[],L=[];try{for(let _=0;_<s.length;_++){let A=s[_].encapsulate(S[_],j[_]);R.push(A.sharedSecret),L.push(A.cipherText)}let D=f.encode(L);return{sharedSecret:y(S,L,R),cipherText:D}}finally{ct(R,L)}},decapsulate(b,B){let S=f.decode(b),{publicKey:j,secretKey:R}=i.expandDecapsulationKey(B),L=[];try{for(let D=0;D<s.length;D++)L.push(s[D].decapsulate(S[D],R[D]));return y(j,S,L)}finally{ct(R,L)}}})}var Us=Rs(Lr);var sn=Ks(32,32,js(Ee),(t,e,r)=>ne(wn(r[0],r[1],e[1],t[1],cr("\\.//^\\"))),Xr,Us);/*! noble-post-quantum - MIT License (c) 2024 Paul Miller (paulmillr.com) */var Wr=Object.freeze(["extraEntropy","externalMu"]),Fs=Object.freeze(["externalMu"]);function Qr(t,e){let r=Xe(t,e);return r.externalMu!==void 0&&_e(r.externalMu,"opts.externalMu"),r}var T=256,K=8380417,Nt=4190208,Ps=1753,Ns=8347681,$n=-32736,pe=13,Et=4096,Rt=131072,Ae=524288,oo=Math.floor((K-1)/88)|0,Oe=Math.floor((K-1)/32)|0,Ds=Object.freeze({2:Object.freeze({K:4,L:4,D:pe,GAMMA1:2**17,GAMMA2:oo,TAU:39,ETA:2,OMEGA:80}),3:Object.freeze({K:6,L:5,D:pe,GAMMA1:2**19,GAMMA2:Oe,TAU:49,ETA:4,OMEGA:55}),5:Object.freeze({K:8,L:7,D:pe,GAMMA1:2**19,GAMMA2:Oe,TAU:60,ETA:2,OMEGA:75})}),Yn=(()=>{let t=new Int32Array(T);t[0]=1;for(let s=1;s<T;s++)t[s]=t[s-1]*Ps%K;let e=new Int32Array(T),r=new Float64Array(T);for(let s=0;s<T;s++){let i=0;for(let a=0,u=s;a<8;a++,u>>=1)i=i<<1|u&1;let f=t[i],l=f>Nt?f-K:f;e[s]=l,r[s]=l/K}let o=t[128]*Ns%K,c=o>Nt?o-K:o;return{zetasS:e,zetasF:r,z1fS:c,z1fF:c/K,invQ:1/K,fF:$n/K}})();function Pt(t,e){let{zetasS:r,zetasF:n}=Yn,o=0;for(let c=128;c>=2;c>>=2){let s=c>>1,i=c<<1;for(let f=0;f<T;f+=i){let l=r[++o],a=n[o],u=o<<1,d=r[u],y=n[u],b=r[u+1],B=n[u+1];for(let S=e+f,j=e+f+s;S<j;S++){let R=S+s,L=S+c,D=L+s,_=t[S],A=t[R],k=t[L],g=t[D],w=Math.imul(k,l)-Math.imul(k*a|0,K)|0,E=Math.imul(g,l)-Math.imul(g*a|0,K)|0,x=_+w|0,m=_-w|0,q=A+E|0,I=A-E|0,p=Math.imul(q,d)-Math.imul(q*y|0,K)|0,h=Math.imul(I,b)-Math.imul(I*B|0,K)|0;t[S]=x+p|0,t[R]=x-p|0,t[L]=m+h|0,t[D]=m-h|0}}o+=T/c}}function oe(t,e){let{zetasS:r,zetasF:n,z1fS:o,z1fF:c,fF:s}=Yn;for(let u=1;u<64;u<<=2){let d=u<<1,y=u<<2;for(let b=0,B=128/u-1;b<T;b+=y,B--){let S=B<<1,j=S+1,R=r[j],L=n[j],D=r[S],_=n[S],A=r[B],k=n[B];for(let g=e+b,w=e+b+u;g<w;g++){let E=g+u,x=g+d,m=x+u,q=t[g],I=t[E],p=t[x],h=t[m],U=q+I|0,F=I-q|0,O=Math.imul(F,R)-Math.imul(F*L|0,K)|0,v=p+h|0,P=h-p|0,N=Math.imul(P,D)-Math.imul(P*_|0,K)|0;t[g]=U+v|0;let z=v-U|0;t[x]=Math.imul(z,A)-Math.imul(z*k|0,K)|0,t[E]=O+N|0;let Z=N-O|0;t[m]=Math.imul(Z,A)-Math.imul(Z*k|0,K)|0}}}let i=r[3],f=n[3],l=r[2],a=n[2];for(let u=e,d=e+64;u<d;u++){let y=u+64,b=u+128,B=u+192,S=t[u],j=t[y],R=t[b],L=t[B],D=S+j|0,_=j-S|0,A=Math.imul(_,i)-Math.imul(_*f|0,K)|0,k=R+L|0,g=L-R|0,w=Math.imul(g,l)-Math.imul(g*a|0,K)|0,E=D+k|0,x=k-D|0;t[u]=Math.imul(E,$n)-Math.imul(E*s|0,K)|0,t[b]=Math.imul(x,o)-Math.imul(x*c|0,K)|0;let m=A+w|0,q=w-A|0;t[y]=Math.imul(m,$n)-Math.imul(m*s|0,K)|0,t[B]=Math.imul(q,o)-Math.imul(q*c|0,K)|0}}function Cn(t,e,r,n){let{invQ:o}=Yn;for(let c=0;c<T;c++){let s=e[r+c],i=n[c],f=s*i*o|0;t[c]=Math.imul(s,i)-Math.imul(f,K)|0}}function cn(t,e,r){let n=0;for(let o=e;o<e+T;o++){let c=t[o],s=c>>31,i=(c^s)-s;n|=r-1-i>>31}return n!==0}function Jr(t){for(let e=0;e<T;e++){let r=t[e];r=r+(r>>31&K)|0,t[e]=r-(Nt-r>>31&K)|0}}function to(t,e,r,n,o){for(let c=0;c<T;c++){let s=r[c]+n[o+c]|0;s=s+(s>>31&K)|0,s=s+(s>>31&K)|0,s=s-(K-1-s>>31&K)|0;let i=s+4095>>pe;t[c]=i,e[c]=s-(i<<pe)}}function eo(t,e,r){for(let n=0;n<64;n++){let o=n<<2,c=e+n*5,s=r[o],i=r[o+1],f=r[o+2],l=r[o+3];t[c]=s,t[c+1]=s>>8|i<<2,t[c+2]=i>>6|f<<4,t[c+3]=f>>4|l<<6,t[c+4]=l>>2}}function zs(t,e,r){for(let n=0;n<64;n++){let o=n<<2,c=r+n*5,s=e[c],i=e[c+1],f=e[c+2],l=e[c+3],a=e[c+4];t[o]=s|(i&3)<<8,t[o+1]=i>>2|(f&15)<<6,t[o+2]=f>>4|(l&63)<<4,t[o+3]=l>>6|a<<2}}function qs(t,e,r){for(let n=0;n<32;n++){let o=n<<3,c=e+n*13,s=Et-r[o],i=Et-r[o+1],f=Et-r[o+2],l=Et-r[o+3],a=Et-r[o+4],u=Et-r[o+5],d=Et-r[o+6],y=Et-r[o+7];t[c]=s,t[c+1]=s>>8|i<<5,t[c+2]=i>>3,t[c+3]=i>>11|f<<2,t[c+4]=f>>6|l<<7,t[c+5]=l>>1,t[c+6]=l>>9|a<<4,t[c+7]=a>>4,t[c+8]=a>>12|u<<1,t[c+9]=u>>7|d<<6,t[c+10]=d>>2,t[c+11]=d>>10|y<<3,t[c+12]=y>>5}}function Cs(t,e,r,n){for(let o=0;o<32;o++){let c=e+(o<<3),s=n+o*13,i=r[s],f=r[s+1],l=r[s+2],a=r[s+3],u=r[s+4],d=r[s+5],y=r[s+6],b=r[s+7],B=r[s+8],S=r[s+9],j=r[s+10],R=r[s+11],L=r[s+12];t[c]=Et-(i|(f&31)<<8),t[c+1]=Et-(f>>5|l<<3|(a&3)<<11),t[c+2]=Et-(a>>2|(u&127)<<6),t[c+3]=Et-(u>>7|d<<1|(y&15)<<9),t[c+4]=Et-(y>>4|b<<4|(B&1)<<12),t[c+5]=Et-(B>>1|(S&63)<<7),t[c+6]=Et-(S>>6|j<<2|(R&7)<<10),t[c+7]=Et-(R>>3|L<<5)}}function Hs(t,e,r,n){for(let o=0;o<32;o++){let c=n+(o<<3),s=e+o*3,i=2-r[c],f=2-r[c+1],l=2-r[c+2],a=2-r[c+3],u=2-r[c+4],d=2-r[c+5],y=2-r[c+6],b=2-r[c+7];t[s]=i|f<<3|l<<6,t[s+1]=l>>2|a<<1|u<<4|d<<7,t[s+2]=d>>1|y<<2|b<<5}}function $s(t,e,r,n){for(let o=0;o<32;o++){let c=e+(o<<3),s=n+o*3,i=r[s],f=r[s+1],l=r[s+2],a=i&7,u=i>>3&7,d=i>>6|(f&1)<<2,y=f>>1&7,b=f>>4&7,B=f>>7|(l&3)<<1,S=l>>2&7,j=l>>5;if((a|u|d|y|b|B|S|j)>4&&(a>4||u>4||d>4||y>4||b>4||B>4||S>4||j>4))throw new Error("malformed key s1/s2 outside of ETA range [-2, 2]");t[c]=2-a,t[c+1]=2-u,t[c+2]=2-d,t[c+3]=2-y,t[c+4]=2-b,t[c+5]=2-B,t[c+6]=2-S,t[c+7]=2-j}}function Ys(t,e,r,n){for(let o=0;o<128;o++){let c=n+(o<<1),s=e+o,i=4-r[c],f=4-r[c+1];t[s]=i|f<<4}}function Zs(t,e,r,n){for(let o=0;o<128;o++){let c=e+(o<<1),s=n+o,i=r[s],f=i&15,l=i>>4;if(f>8||l>8)throw new Error("malformed key s1/s2 outside of ETA range [-4, 4]");t[c]=4-f,t[c+1]=4-l}}function Gs(t,e,r,n){for(let o=0;o<64;o++){let c=n+(o<<2),s=e+o*9,i=Rt-r[c],f=Rt-r[c+1],l=Rt-r[c+2],a=Rt-r[c+3];t[s]=i,t[s+1]=i>>8,t[s+2]=i>>16|f<<2,t[s+3]=f>>6,t[s+4]=f>>14|l<<4,t[s+5]=l>>4,t[s+6]=l>>12|a<<6,t[s+7]=a>>2,t[s+8]=a>>10}}function Vs(t,e,r,n){for(let o=0;o<64;o++){let c=e+(o<<2),s=n+o*9,i=r[s],f=r[s+1],l=r[s+2],a=r[s+3],u=r[s+4],d=r[s+5],y=r[s+6],b=r[s+7],B=r[s+8];t[c]=Rt-(i|f<<8|(l&3)<<16),t[c+1]=Rt-(l>>2|a<<6|(u&15)<<14),t[c+2]=Rt-(u>>4|d<<4|(y&63)<<12),t[c+3]=Rt-(y>>6|b<<2|B<<10)}}function Xs(t,e,r,n){for(let o=0;o<128;o++){let c=n+(o<<1),s=e+o*5,i=Ae-r[c],f=Ae-r[c+1];t[s]=i,t[s+1]=i>>8,t[s+2]=i>>16|f<<4,t[s+3]=f>>4,t[s+4]=f>>12}}function Ws(t,e,r,n){for(let o=0;o<128;o++){let c=e+(o<<1),s=n+o*5,i=r[s],f=r[s+1],l=r[s+2],a=r[s+3],u=r[s+4];t[c]=Ae-(i|f<<8|(l&15)<<16),t[c+1]=Ae-(l>>4|a<<4|u<<12)}}function fn(){let t=new ArrayBuffer(200);return{st:new Uint8Array(t),st32:new Uint32Array(t)}}function Lt(t){Tt(t),Ve(t),Tt(t)}function so(t,e,r,n){let{st:o,st32:c}=t;c.fill(0);let s=0,i=f=>{let l=f.length,a=0;if(s===0&&!(f.byteOffset&3)&&l>=136){let u=new Uint32Array(f.buffer,f.byteOffset,l>>2),d=0;for(;l-a>=136;){for(let y=0;y<34;y++)c[y]^=u[d+y];Lt(c),d+=34,a+=136}}for(;a<l;)o[s++]^=f[a++],s===136&&(Lt(c),s=0)};i(e),r&&i(r),n&&i(n),o[s]^=31,o[135]^=128,Lt(c)}function Zt(t,e,r,n,o){so(t,e,r,n);let{st:c,st32:s}=t,i=0,f=o.length;for(;i<f;){i>0&&Lt(s);let l=Math.min(136,f-i);o.set(c.subarray(0,l),i),i+=l}}function Qs(t,e,r,n,o,c){let{st:s,st32:i}=t;i.fill(0),s.set(e,0),s[32]=r,s[33]=n,s[34]=31,s[167]=128;let f=0;for(;f<T;){Lt(i);for(let l=0;l<168&&f<T;l+=3){let a=(s[l]|s[l+1]<<8|s[l+2]<<16)&8388607;a<K&&(o[c+f++]=a)}}}function Hn(t,e,r,n,o,c,s){let{st:i,st32:f}=t;f.fill(0),i.set(e,0),i[32]=r,i[33]=n,i[34]=31,i[167]=128;let l=0;for(;l<T;){Lt(f);for(let a=0;a<168&&l<T;a+=3){let u=(i[a]|i[a+1]<<8|i[a+2]<<16)&8388607;u<K&&(o[l]+=u*c[s+l],l++)}}}function no(t,e,r,n,o,c){let{st:s,st32:i}=t;i.fill(0),s.set(e,0),s[64]=r&255,s[65]=r>>8&255,s[66]=31,s[135]=128;let f=0;if(n===2)for(;f<T;){Lt(i);for(let l=0;l<136&&f<T;l++){let a=s[l],u=a&15,d=a>>4;u<15&&(o[c+f++]=2-(u-(205*u>>10)*5)),d<15&&f<T&&(o[c+f++]=2-(d-(205*d>>10)*5))}}else for(;f<T;){Lt(i);for(let l=0;l<136&&f<T;l++){let a=s[l],u=a&15,d=a>>4;u<9&&(o[c+f++]=4-u),d<9&&f<T&&(o[c+f++]=4-d)}}}function ro(t,e,r,n){n.fill(0),so(t,e,null,null);let{st:o,st32:c}=t,s=(o[0]|o[1]<<8|o[2]<<16|o[3]<<24)>>>0,i=(o[4]|o[5]<<8|o[6]<<16|o[7]<<24)>>>0,f=8,l=T-r;for(let a=l;a<T;a++){let u;do f>=136&&(Lt(c),f=0),u=o[f++];while(u>a);n[a]=n[u];let d=a-l<32?s&1:i&1;a-l<32?s>>>=1:i>>>=1,n[u]=1-(d<<1)}}function Js(t){let e=t===Oe,r=2*t;return{highBitsAndPackW1:(s,i,f,l,a)=>{if(e)for(let u=0;u<T;u+=2){let d=s[i+u];d=d+(d>>31&K)|0,d=d-(K-1-d>>31&K)|0,s[i+u]=d;let y=Math.imul(d+127>>7,1025)+(1<<21)>>22&15;f[i+u]=y;let b=s[i+u+1];b=b+(b>>31&K)|0,b=b-(K-1-b>>31&K)|0,s[i+u+1]=b;let B=Math.imul(b+127>>7,1025)+(1<<21)>>22&15;f[i+u+1]=B,l[a++]=y|B<<4}else for(let u=0;u<T;u+=4){let d=s[i+u];d=d+(d>>31&K)|0,d=d-(K-1-d>>31&K)|0,s[i+u]=d;let y=Math.imul(d+127>>7,11275)+(1<<23)>>24;y^=43-y>>31&y,f[i+u]=y;let b=s[i+u+1];b=b+(b>>31&K)|0,b=b-(K-1-b>>31&K)|0,s[i+u+1]=b;let B=Math.imul(b+127>>7,11275)+(1<<23)>>24;B^=43-B>>31&B,f[i+u+1]=B;let S=s[i+u+2];S=S+(S>>31&K)|0,S=S-(K-1-S>>31&K)|0,s[i+u+2]=S;let j=Math.imul(S+127>>7,11275)+(1<<23)>>24;j^=43-j>>31&j,f[i+u+2]=j;let R=s[i+u+3];R=R+(R>>31&K)|0,R=R-(K-1-R>>31&K)|0,s[i+u+3]=R;let L=Math.imul(R+127>>7,11275)+(1<<23)>>24;L^=43-L>>31&L,f[i+u+3]=L,l[a++]=y|B<<6,l[a++]=B>>2|j<<4,l[a++]=j>>4|L<<2}},lowBitsSub:(s,i,f,l)=>{if(e)for(let a=0;a<T;a++){let u=l[a];u=u+(u>>31&K)|0,u=u-(Nt-u>>31&K)|0;let d=f[i+a]-u|0;d=d+(d>>31&K)|0,d=d-(K-1-d>>31&K)|0;let y=Math.imul(d+127>>7,1025)+(1<<21)>>22&15,b=d-Math.imul(y,r)|0;b=b-(Nt-b>>31&K)|0,s[i+a]=b}else for(let a=0;a<T;a++){let u=l[a];u=u+(u>>31&K)|0,u=u-(Nt-u>>31&K)|0;let d=f[i+a]-u|0;d=d+(d>>31&K)|0,d=d-(K-1-d>>31&K)|0;let y=Math.imul(d+127>>7,11275)+(1<<23)>>24;y^=43-y>>31&y;let b=d-Math.imul(y,r)|0;b=b-(Nt-b>>31&K)|0,s[i+a]=b}},useHintAndPackW1:(s,i,f,l)=>{if(e)for(let a=0;a<T;a+=2){let u=s[a];u=u+(u>>31&K)|0,u=u-(K-1-u>>31&K)|0;let d=Math.imul(u+127>>7,1025)+(1<<21)>>22&15;if(i[a]){let B=u-Math.imul(d,r)|0;B=B-(Nt-B>>31&K)|0,d=B>0?d+1&15:d-1&15}let y=s[a+1];y=y+(y>>31&K)|0,y=y-(K-1-y>>31&K)|0;let b=Math.imul(y+127>>7,1025)+(1<<21)>>22&15;if(i[a+1]){let B=y-Math.imul(b,r)|0;B=B-(Nt-B>>31&K)|0,b=B>0?b+1&15:b-1&15}f[l++]=d|b<<4}else{let a=u=>{let d=s[u];d=d+(d>>31&K)|0,d=d-(K-1-d>>31&K)|0;let y=Math.imul(d+127>>7,11275)+(1<<23)>>24;if(y^=43-y>>31&y,i[u]){let b=d-Math.imul(y,r)|0;b=b-(Nt-b>>31&K)|0,y=b>0?y===43?0:y+1:y===0?43:y-1}return y};for(let u=0;u<T;u+=4){let d=a(u),y=a(u+1),b=a(u+2),B=a(u+3);f[l++]=d|y<<6,f[l++]=y>>2|b<<4,f[l++]=b>>4|B<<2}}}}}function ti(t){let e=t,{K:r,L:n,GAMMA1:o,GAMMA2:c,TAU:s,ETA:i,OMEGA:f}=e,{CRH_BYTES:l,TR_BYTES:a,C_TILDE_BYTES:u,securityLevel:d}=e;if(![2,4].includes(i))throw new Error("Wrong ETA");if(![Rt,Ae].includes(o))throw new Error("Wrong GAMMA1");if(![oo,Oe].includes(c))throw new Error("Wrong GAMMA2");let y=s*i,b=c===Oe,B=1/K,{highBitsAndPackW1:S,lowBitsSub:j,useHintAndPackW1:R}=Js(c),L=i===2?96:128,D=o===Rt?576:640,_=b?128:192,A=32+r*320,k=64+a+(n+r)*L+r*416,g=u+n*D+f+r,w=i===2?Hs:Ys,E=i===2?$s:Zs,x=o===Rt?Gs:Xs,m=o===Rt?Vs:Ws,q=(U,F,O,v,P)=>{let N=v,z=v+256,Z=v+512,W=v+768;if(n===7){let G=v+1024,$=v+1280,dt=v+1536;for(let V=0;V<T;V++){let st=O[N+V]*P[V]+O[z+V]*P[256+V]+O[Z+V]*P[512+V]+O[W+V]*P[768+V]+O[G+V]*P[1024+V]+O[$+V]*P[1280+V]+O[dt+V]*P[1536+V];U[F+V]=st-(st*B|0)*K|0}}else if(n===5){let G=v+1024;for(let $=0;$<T;$++){let dt=O[N+$]*P[$]+O[z+$]*P[256+$]+O[Z+$]*P[512+$]+O[W+$]*P[768+$]+O[G+$]*P[1024+$];U[F+$]=dt-(dt*B|0)*K|0}}else for(let G=0;G<T;G++){let $=O[N+G]*P[G]+O[z+G]*P[256+G]+O[Z+G]*P[512+G]+O[W+G]*P[768+G];U[F+G]=$-($*B|0)*K|0}},I=(U,F,O,v,P,N)=>{let{st:z,st32:Z}=U;Z.fill(0),z.set(F,0),z[64]=O&255,z[65]=O>>8&255,z[66]=31,z[135]=128;let W=0;for(let G=0;G<4;G++)Lt(Z),v.set(z.subarray(0,136),W),W+=136;Lt(Z),v.set(z.subarray(0,D-544),W),m(P,N,v,0)},p=32,h=Object.freeze({info:Object.freeze({type:"internal-ml-dsa"}),lengths:Object.freeze({secretKey:k,publicKey:A,seed:32,signature:g,signRand:p}),keygen:U=>{let F=new Uint8Array(34),O=U===void 0;O&&(U=vt(32)),ot(U,32,"seed"),F.set(U),O&&ct(U),F[32]=r,F[33]=n;let v=fn(),P=new Uint8Array(128),N=new Int32Array(n*T),z=new Int32Array(r*T),Z=new Int32Array(n*T),W=new Float64Array(T),G=new Int32Array(T),$=new Int32Array(T),dt=new Int32Array(T);try{Zt(v,F,null,null,P);let V=P.subarray(0,32),st=P.subarray(32,96),St=P.subarray(96,128);for(let X=0;X<n;X++)no(v,st,X,i,N,X*T);for(let X=0;X<r;X++)no(v,st,n+X,i,z,X*T);Z.set(N);for(let X=0;X<n;X++)Pt(Z,X*T);let gt=new Uint8Array(A);gt.set(V,0);let ht=new Uint8Array(k);ht.set(V,0),ht.set(St,32);let Bt=64+a;for(let X=0;X<n;X++,Bt+=L)w(ht,Bt,N,X*T);for(let X=0;X<r;X++,Bt+=L)w(ht,Bt,z,X*T);for(let X=0,At=32;X<r;X++,At+=320,Bt+=416){W.fill(0);for(let ft=0;ft<n;ft++)Hn(v,V,ft,X,W,Z,ft*T);for(let ft=0;ft<T;ft++){let J=W[ft];G[ft]=J-(J*B|0)*K|0}oe(G,0),to(dt,$,G,z,X*T),eo(gt,At,dt),qs(ht,Bt,$)}return Zt(v,gt,null,null,ht.subarray(64,64+a)),{publicKey:gt,secretKey:ht}}finally{ct(v.st,F,P,N,z,Z,G,$,dt),W.fill(0)}},getPublicKey:U=>{ot(U,k,"secretKey");let F=U.subarray(0,32),O=fn(),v=new Int32Array(n*T),P=new Int32Array(r*T),N=new Float64Array(T),z=new Int32Array(T),Z=new Int32Array(T);try{let W=64+a;for(let $=0;$<n;$++,W+=L)E(v,$*T,U,W),Pt(v,$*T);for(let $=0;$<r;$++,W+=L)E(P,$*T,U,W);let G=new Uint8Array(A);G.set(F,0);for(let $=0,dt=32;$<r;$++,dt+=320){N.fill(0);for(let V=0;V<n;V++)Hn(O,F,V,$,N,v,V*T);for(let V=0;V<T;V++){let st=N[V];z[V]=st-(st*B|0)*K|0}oe(z,0),to(Z,z,z,P,$*T),eo(G,dt,Z)}return G}finally{ct(O.st,v,P,z,Z),N.fill(0)}},sign:(U,F,O={})=>{O=Be(O,Wr),O=Qr(O,Wr);let{extraEntropy:v,externalMu:P=!1}=O;P?ot(U,l,"mu"):ot(U,void 0,"msg");let N=v===!1||v===void 0,z=v===!1?new Uint8Array(32):v===void 0?vt(p):v;ot(z,32,"extraEntropy");let Z=new Int32Array(n*T),W=new Int32Array(r*T),G=new Int32Array(r*T);try{ot(F,k,"secretKey");let ut=64+a;for(let it=0;it<n;it++,ut+=L)E(Z,it*T,F,ut),Pt(Z,it*T);for(let it=0;it<r;it++,ut+=L)E(W,it*T,F,ut),Pt(W,it*T);for(let it=0;it<r;it++,ut+=416)Cs(G,it*T,F,ut),Pt(G,it*T)}catch(ut){throw ct(Z,W,G),N&&ct(z),ut}let $=F.subarray(0,32),dt=F.subarray(32,64),V=F.subarray(64,64+a),st=fn(),St=new Int32Array(r*n*T),gt=P?U:new Uint8Array(l),ht=new Uint8Array(l),Bt=new Uint8Array(D),X=new Int32Array(n*T),At=new Int32Array(n*T),ft=new Int32Array(r*T),J=new Uint8Array(r*T),bt=new Uint8Array(l+r*_),kt=new Uint8Array(u),Ft=new Int32Array(T),et=new Int32Array(n*T),wt=new Int32Array(T),Vt=new Int32Array(r*T),Xt=new Uint8Array(f+r);try{for(let ut=0;ut<r;ut++)for(let it=0;it<n;it++)Qs(st,$,it,ut,St,(ut*n+it)*T);P||Zt(st,V,U,null,gt),Zt(st,dt,z,gt,ht),N&&ct(z),bt.set(gt,0);t:for(let ut=0;;){for(let tt=0;tt<n;tt++,ut++)I(st,ht,ut,Bt,X,tt*T);At.set(X);for(let tt=0;tt<n;tt++)Pt(At,tt*T);for(let tt=0,Mt=l;tt<r;tt++,Mt+=_){let xt=tt*T;q(ft,xt,St,tt*n*T,At),oe(ft,xt),S(ft,xt,J,bt,Mt)}Zt(st,bt,null,null,kt),ro(st,kt,s,Ft),Pt(Ft,0);for(let tt=0;tt<n;tt++){let Mt=tt*T;Cn(wt,Z,Mt,Ft),oe(wt,0),Jr(wt);for(let xt=0;xt<T;xt++)et[Mt+xt]=wt[xt]+X[Mt+xt]|0;if(cn(et,Mt,o-y))continue t}for(let tt=0;tt<r;tt++){let Mt=tt*T;if(Cn(wt,W,Mt,Ft),oe(wt,0),j(Vt,Mt,ft,wt),cn(Vt,Mt,c-y))continue t}let it=0;Xt.fill(0);for(let tt=0;tt<r;tt++){let Mt=tt*T;if(Cn(wt,G,Mt,Ft),oe(wt,0),Jr(wt),cn(wt,0,c))continue t;for(let xt=0;xt<T;xt++){let hn=Vt[Mt+xt]+wt[xt]|0;if(hn>c||hn<-c||hn===-c&&J[Mt+xt]!==0){if(it>=f)continue t;Xt[it++]=xt}}Xt[f+tt]=it}let Se=new Uint8Array(g);Se.set(kt,0);let dn=u;for(let tt=0;tt<n;tt++,dn+=D)x(Se,dn,et,tt*T);return Se.set(Xt,dn),Se}}finally{ct(st.st,St,Z,W,G,ht,Bt,X,At,ft,J,bt,kt,Ft,et,wt,Vt,Xt),N&&ct(z),P||ct(gt)}},verify:(U,F,O,v={})=>{v=Qr(v,Fs);let{externalMu:P=!1}=v;P?ot(F,l,"mu"):ot(F,void 0,"msg"),ot(O,A,"publicKey"),ot(U,g,"signature");let N=mt(U),z=N.subarray(0,u),Z=u+n*D,W=0;for(let J=0;J<r;J++){let bt=N[Z+f+J];if(bt<W||bt>f)return!1;for(let kt=W+1;kt<bt;kt++)if(N[Z+kt]<=N[Z+kt-1])return!1;W=bt}for(let J=W;J<f;J++)if(N[Z+J]!==0)return!1;let G=new Int32Array(n*T);for(let J=0;J<n;J++){if(m(G,J*T,N,u+J*D),cn(G,J*T,o-y))return!1;Pt(G,J*T)}let $=fn(),dt=O.subarray(0,32),V=new Uint8Array(a);Zt($,O,null,null,V);let st=P?F:new Uint8Array(l);P||Zt($,V,F,null,st);let St=new Int32Array(T);ro($,z,s,St),Pt(St,0);let gt=new Uint8Array(l+r*_);gt.set(st,0);let ht=new Float64Array(T),Bt=new Int32Array(T),X=new Int32Array(T),At=new Uint8Array(T);for(let J=0,bt=0,kt=l;J<r;J++,kt+=_){zs(X,O,32+J*320);for(let et=0;et<T;et++)X[et]<<=pe;Pt(X,0),ht.fill(0);for(let et=0;et<n;et++)Hn($,dt,et,J,ht,G,et*T);for(let et=0;et<T;et++){let wt=X[et],Vt=St[et],Xt=Math.imul(wt,Vt)-Math.imul(wt*Vt*B|0,K)|0,ut=ht[et]-Xt;Bt[et]=ut-(ut*B|0)*K|0}oe(Bt,0);let Ft=N[Z+f+J];for(let et=bt;et<Ft;et++)At[N[Z+et]]=1;R(Bt,At,gt,kt);for(let et=bt;et<Ft;et++)At[N[Z+et]]=0;bt=Ft}let ft=new Uint8Array(u);return Zt($,gt,null,null,ft),re(z,ft)}});return Object.freeze({info:Object.freeze({type:"ml-dsa"}),internal:h,securityLevel:d,keygen:h.keygen,lengths:h.lengths,getPublicKey:h.getPublicKey,sign:(U,F,O={})=>{O=Be(O);let v=Fn(U,O.context),P=h.sign(v,F,{extraEntropy:O.extraEntropy,externalMu:!1});return ct(v),P},verify:(U,F,O,v={})=>(v=We(v),ot(U,void 0,"signature"),h.verify(U,Fn(F,v.context),O,{externalMu:!1})),prehash:U=>{Pn(U,d);let F=U;return Object.freeze({info:Object.freeze({type:"hashml-dsa"}),securityLevel:d,lengths:h.lengths,keygen:h.keygen,getPublicKey:h.getPublicKey,sign:(O,v,P={})=>{P=Be(P);let N=Nn(F,O,P.context),z=h.sign(N,v,{extraEntropy:P.extraEntropy,externalMu:!1});return ct(N),z},verify:(O,v,P,N={})=>(N=We(N),ot(O,void 0,"signature"),h.verify(O,Nn(F,v,N.context),P,{externalMu:!1}))})}})}var an=ti({...Ds[3],CRH_BYTES:64,TR_BYTES:64,C_TILDE_BYTES:48,securityLevel:192});var co=globalThis.crypto,Ct=co.subtle,Gt=new TextEncoder,ei=new TextDecoder,Kt=t=>{let e="",r=t instanceof Uint8Array?t:new Uint8Array(t);for(let n=0;n<r.length;n+=32768)e+=String.fromCharCode(...r.subarray(n,n+32768));return btoa(e)},Ut=t=>Uint8Array.from(atob(t),e=>e.charCodeAt(0)),ni=t=>[...t].map(e=>e.toString(16).padStart(2,"0")).join(""),un=async t=>ni(new Uint8Array(await Ct.digest("SHA-256",t)).slice(0,6)),ln=t=>co.getRandomValues(new Uint8Array(t));async function fo(t,e,r){let n=await Ct.importKey("raw",t,"HKDF",!1,["deriveKey"]);return Ct.deriveKey({name:"HKDF",hash:"SHA-256",salt:e,info:Gt.encode("money/data/v2/"+r)},n,{name:"AES-GCM",length:256},!1,["encrypt","decrypt"])}var ao=t=>Gt.encode(["money/v2",t.kid,t.created,t.kemct,t.salt,t.iv,t.ct].join("|"));function ri(t){return an.keygen(t)}async function oi(t,e,r){let n=Ut(t),o=await un(n),{cipherText:c,sharedSecret:s}=sn.encapsulate(n),i=ln(16),f=ln(12),l=new Date().toISOString(),a=await fo(s,i,o);s.fill(0);let u=await Ct.encrypt({name:"AES-GCM",iv:f,additionalData:Gt.encode("money/v2|"+o+"|"+l)},a,Gt.encode(JSON.stringify(e))),d={v:2,suite:"X-Wing(ML-KEM-768+X25519)/HKDF-SHA256/AES-256-GCM/ML-DSA-65",kid:o,created:l,kemct:Kt(c),salt:Kt(i),iv:Kt(f),ct:Kt(u)};return d.spk=Kt(r.publicKey),d.sig=Kt(an.sign(ao(d),r.secretKey)),JSON.stringify(d)}async function si(t,e){let r=JSON.parse(e);if(r.v!==2)throw new Error("This file uses an older format. Update the server.");let n=Ut(r.spk);if(!an.verify(Ut(r.sig),ao(r),n))throw new Error("signature check failed: the file was changed or not made by your server");let o=sn.decapsulate(Ut(r.kemct),t),c=await fo(o,Ut(r.salt),r.kid);o.fill(0);let s=await Ct.decrypt({name:"AES-GCM",iv:Ut(r.iv),additionalData:Gt.encode("money/v2|"+r.kid+"|"+r.created)},c,Ut(r.ct));return{meta:{kid:r.kid,created:r.created,server:await un(n)},data:JSON.parse(ei.decode(s))}}var io=6e5;async function lo(t,e,r){let n=await Ct.importKey("raw",Gt.encode(t),"PBKDF2",!1,["deriveKey"]);return Ct.deriveKey({name:"PBKDF2",hash:"SHA-256",salt:e,iterations:r},n,{name:"AES-GCM",length:256},!1,["encrypt","decrypt"])}async function ii(t){if(!t||t.length<12)throw new Error("Use a passphrase of at least 12 characters.");let{publicKey:e,secretKey:r}=sn.keygen(),n=await un(e),o=ln(16),c=ln(12),s=await Ct.encrypt({name:"AES-GCM",iv:c,additionalData:Gt.encode("money/key/v2/"+n)},await lo(t,o,io),r);return r.fill(0),{v:2,kem:"X-Wing",kid:n,pub:Kt(e),wrap:{kdf:"PBKDF2-SHA256",iter:io,salt:Kt(o),iv:Kt(c),ct:Kt(s)}}}async function ci(t,e){let r=t.wrap;try{return new Uint8Array(await Ct.decrypt({name:"AES-GCM",iv:Ut(r.iv),additionalData:Gt.encode("money/key/v2/"+t.kid)},await lo(e,Ut(r.salt),r.iter),Ut(r.ct)))}catch{throw new Error("wrong passphrase")}}var fi={b64:Kt,unb64:Ut};return bo(ai);})();
+</script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=new Intl.NumberFormat('en-US',{maximumFractionDigits:0});
+const nf2=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const ils=v=>(v<0?'−':'')+'₪'+nf.format(Math.abs(Math.round(v)));
+const ils2=v=>(v<0?'−':'')+'₪'+nf2.format(Math.abs(v));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=ymd(new Date());
+const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const mLabel=m=>MN[+m.slice(5,7)-1]+' '+m.slice(0,4);
+const mLong=m=>['January','February','March','April','May','June','July','August','September','October','November','December'][+m.slice(5,7)-1];
+const dim=m=>new Date(+m.slice(0,4),+m.slice(5,7),0).getDate();
+const addM=(m,k)=>{const d=new Date(+m.slice(0,4),+m.slice(5,7)-1+k,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
+const dayDiff=(a,b)=>Math.round((Date.parse(a+'T12:00')-Date.parse(b+'T12:00'))/864e5);
+const median=a=>{if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y),h=s.length>>1;return s.length%2?s[h]:(s[h-1]+s[h])/2};
+const pct=(a,p)=>{if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y);return s[Math.min(s.length-1,Math.floor(p*s.length))]};
+const normName=s=>String(s||'').replace(/\s+/g,' ').replace(/[\d#*]{4,}/g,'').trim().toLowerCase();
+
+/* ---------- categories ---------- */
+const RULES=[
+ ['Card bill',/ישראכרט|isracard|כרטיסי? אשראי|כ\.?א\.?\s|מקס איט|max it|ויזה כאל|\bcal\b|אמריקן אקספרס|american express|amex|לאומי קארד|דיינרס|diners/i,'bank'],
+ ['Bit transfers',/(^|[\s\-*])(ביט|bit)([\s\-*]|$)|bit\s*pay|ביט העברה|העברה בביט|paybox|פייבוקס|pepper pay/i],
+ ['Income',/משכורת|שכר|salary|payroll|צה["״']?ל|משרד הביטחון|ביטוח לאומי|מלגה|scholarship|דיבידנד|ריבית זכות/i,'in'],
+ ['Savings and investing',/פיקדון|פקדון|חיסכון|חסכון|ני["״']?ע|ניירות ערך|קופת גמל|השתלמות|תיק השקעות|invest|brokerage/i],
+ ['Cash',/משיכ[הת] מזומן|כספומט|\batm\b|מזומן|cash withdrawal|geldautomat/i],
+ ['Fees and interest',/עמל[הת]|דמי כרטיס|דמי ניהול|ריבית חובה|\bfee\b|commission/i],
+ ['Phone and internet',/פרטנר|partner|סלקום|cellcom|hot mobile|הוט|פלאפון|pelephone|גולן טלקום|golan|רמי לוי תקשורת|we4g|בזק|bezeq|012|019 /i],
+ ['Groceries',/שופרסל|shufersal|רמי לוי|rami levy|ויקטורי|victory|יוחננוף|yochananof|מגה |טיב טעם|אושר עד|osher ad|יינות ביתן|am:?pm|סופר|מכולת|מינימרקט|carrefour|קרפור|rewe|edeka|lidl|aldi|netto|penny|kaufland|dm-drogerie|spar\b|tesco/i],
+ ['Eating out',/מסעד|קפה|cafe|café|coffee|ארומה|aroma|גרג|wolt|וולט|10bis|תן ביס|cibus|סיבוס|מקדונלד|mcdonald|burger|בורגר|פיצ[הא]|pizza|שווארמ|פלאפל|restaurant|ristorante|starbucks|לנדוור|landwer|sushi|סושי|bakery|מאפי|imbiss|döner|doner|bistro|trattoria|lieferando|ice cream|גלידה/i],
+ ['Transport',/רב[ -]?קו|rav[ -]?kav|רכבת|israel railways|אגד|egged|\bדן\b|gett|גט טקסי|uber|yango|moovit|מוביט|\bפז\b|paz |דלק|delek|סונול|sonol|דור אלון|ten |חני[הי]|פנגו|pango|cellopark|סלופארק|bvg|deutsche bahn|db vertrieb|\bbolt\b|lime|tier |taxi|מונית|fuel/i],
+ ['Travel',/אל על|el ?al|ryanair|wizz|easyjet|lufthansa|israir|ארקיע|arkia|booking|airbnb|hotel|מלון|expedia|agoda|אגודה|hostel|flight|airline|airport|travel/i],
+ ['Subscriptions and apps',/spotify|netflix|google|apple\.com|itunes|youtube|microsoft|adobe|github|steam|playstation|disney|icloud|dropbox|openai|chatgpt|anthropic|claude|notion|todoist|duolingo|patreon/i],
+ ['Health',/סופר[ -]?פארם|super[ -]?pharm|בית מרקחת|pharm|apotheke|מכבי|כללית|מאוחדת|לאומית|רופא|doctor|dental|שיניים|אופטיק|optic|clinic|מרפאה/i],
+ ['Sport',/gym|הולמס|holmes|גו אקטיב|go active|fitness|ספורט|sport|דקטלון|decathlon|כושר/i],
+ ['Education',/אוניברסיט|university|huji|udemy|coursera|סטימצקי|steimatzky|צומת ספרים|ספרים|books|תואר|לימוד/i],
+ ['Fun and going out',/סינמה|cinema|יס פלאנט|yes planet|theater|תיאטרון|הופעה|eventim|ticket|כרטיסים|museum|מוזיאון|bar |pub |פאב|club|escape|באולינג|bowling|lev cinema/i],
+ ['Shopping',/amazon|aliexpress|עלי ?אקספרס|shein|temu|zara|h&m|castro|קסטרו|\bfox\b|פוקס|ikea|איקאה|ksp|\bבאג\b|\bbug\b|ace |אייס|home center|הום סנטר|terminal ?x|next |asos|primark|uniqlo|ebay|ivory|איבורי|מחסני חשמל/i],
+ ['Bills and home',/חשמל|חברת החשמל|\biec\b|הגיחון|gihon|מי |ארנונה|עירי[הת]|municipality|ועד בית|שכר דירה|שכירות|rent|גז |סופרגז|אמישראגז|ביטוח|insurance|harel|הראל|מגדל|כלל ביטוח|הפניקס|מנורה/i],
+ ['Transfers',/העברה|העברת|transfer|הוראת קבע|zahlung|überweisung/i],
+];
+const CATS=['Groceries','Eating out','Transport','Travel','Shopping','Subscriptions and apps','Phone and internet','Health','Sport','Education','Fun and going out','Bills and home','Cash','Fees and interest','Bit transfers','Transfers','Card bill','Savings and investing','Income','Other income','Other'];
+
+/* ---------- state ---------- */
+let S={tx:[],over:{},bitBal:null,sample:false,files:[]};
+const KEY='money.dashboard.v1';
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function loadSaved(){try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&Array.isArray(s.tx)){S=Object.assign(S,s);return true}}catch(e){}return false}
+
+function autoCat(t){
+  const n=normName(t.desc);
+  if(S.over[t.src+'|'+n])return S.over[t.src+'|'+n];
+  if(S.over['*|'+n])return S.over['*|'+n];
+  if(t.cat0&&CATS.includes(t.cat0))return t.cat0;
+  const text=(t.desc||'')+' '+(t.memo||'');
+  for(const [c,re,only] of RULES){
+    if(only==='bank'&&t.src!=='bank')continue;
+    if(only==='in'&&t.amt<0)continue;
+    if(c==='Bit transfers'&&t.src==='bit')continue;
+    if(re.test(text))return c;
+  }
+  if(t.src==='bit')return 'Bit transfers';
+  return t.amt>0?'Other income':'Other';
+}
+
+/* ---------- derived view ---------- */
+let D=null;
+function derive(){
+  const tx=S.tx.map(t=>Object.assign({},t,{m:t.date.slice(0,7)}));
+  for(const t of tx)t.cat=autoCat(t);
+  const cardTx=tx.filter(t=>t.src==='card');
+  const cardMin=cardTx.length?cardTx.reduce((a,t)=>t.date<a?t.date:a,'9999'):null;
+  const cardMax=cardTx.length?cardTx.reduce((a,t)=>t.date>a?t.date:a,''):null;
+  const bitMonths=new Set(tx.filter(t=>t.src==='bit').map(t=>t.m));
+  for(const t of tx){
+    const isr=/ישראכרט|isracard/i.test((t.desc||'')+' '+(t.memo||''));
+    if(t.cat==='Card bill'){
+      const covered=isr&&cardMin&&dayDiff(t.date,cardMin)>=20&&dayDiff(t.date,cardMax)<=45;
+      t.kind=covered?'internal':(t.amt<0?'spend':'income');t.covered=!!covered;
+    }else if(t.cat==='Bit transfers'&&t.src!=='bit'){
+      t.kind=bitMonths.has(t.m)?'internal':(t.amt<0?'spend':'income');
+    }else if(t.cat==='Savings and investing'){t.kind='internal'}
+    else if(t.src==='card'&&t.amt>0){t.kind='refund'}
+    else t.kind=t.amt<0?'spend':'income';
+  }
+  tx.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0);
+  const months=[...new Set(tx.map(t=>t.m))].sort();
+  // fill month gaps
+  if(months.length){const all=[];for(let m=months[0];m<=months[months.length-1];m=addM(m,1))all.push(m);months.splice(0,months.length,...all)}
+  const byM={};for(const m of months)byM[m]={spend:0,inc:0,days:new Array(32).fill(0)};
+  for(const t of tx){const b=byM[t.m];if(!b)continue;
+    if(t.kind==='spend'||t.kind==='refund'){b.spend-=t.amt;b.days[+t.date.slice(8,10)]-=t.amt}
+    else if(t.kind==='income')b.inc+=t.amt;}
+  D={tx,months,byM,cardTx,bitMonths};
+}
+
+/* ---------- month select ---------- */
+let curM=null;
+function fillMonths(){
+  const sel=$('#month');const ms=[...D.months].reverse();
+  if(!curM||!ms.includes(curM))curM=ms.includes(today.slice(0,7))?today.slice(0,7):ms[0];
+  sel.innerHTML=ms.map(m=>`<option value="${m}"${m===curM?' selected':''}>${mLabel(m)}</option>`).join('');
+}
+
+/* ---------- hero ---------- */
+function cumOf(m){const b=D.byM[m];const n=dim(m);const c=[0];let s=0;for(let d=1;d<=n;d++){s+=b?b.days[d]:0;c.push(s)}return c}
+function hero(){
+  const m=curM;if(!m){$('#headline').textContent='No data yet';$('#sub').textContent='Load your bank and card files below to start.';$('#figs').innerHTML='';drawPace(null);return}
+  const isNow=m===today.slice(0,7);
+  const n=dim(m);const dayNow=isNow?+today.slice(8,10):n;
+  const prev=D.months.filter(x=>x<m).slice(-6);
+  const cur=cumOf(m);
+  const base=[];for(let d=0;d<=31;d++){const v=prev.map(p=>{const c=cumOf(p);return c[Math.min(d,c.length-1)]});base.push(v.length?v.reduce((a,b)=>a+b,0)/v.length:null)}
+  const spent=cur[dayNow];const usual=base[dayNow];
+  const b=D.byM[m];
+  let head;
+  if(usual&&usual>0){const r=spent/usual-1;
+    head=(isNow?mLong(m)+' so far: ':mLong(m)+': ')+ils(spent)+' spent, '+(Math.abs(r)<0.05?'about your usual pace':Math.round(Math.abs(r)*100)+'% '+(r>0?'more':'less')+' than usual'+(isNow?' by this day':''));}
+  else head=(isNow?mLong(m)+' so far: ':mLong(m)+': ')+ils(spent)+' spent';
+  $('#headline').textContent=head;
+  const left=isNow&&usual!=null&&base[n]?Math.max(0,base[n]-base[dayNow]):null;
+  $('#sub').textContent=isNow?(left!=null?'In a usual month you spend about '+ils(left)+' more after day '+dayNow+', which would end the month near '+ils(spent+left)+'.':''):(prev.length?'Compared with the average of the '+prev.length+' months before it.':'');
+  const bank=D.tx.filter(t=>t.src==='bank'&&t.bal!=null).sort((a,b)=>a.date<b.date?1:-1)[0];
+  const figs=[
+    ['Spent',ils(b.spend),isNow?'up to today':'in '+mLong(m),'acc'],
+    ['Came in',ils(b.inc),'income in '+mLong(m)],
+    ['Left over',ils(b.inc-b.spend),'came in minus spent'],
+    ['Bank + Bit now',bank||S.bitBal?ils((bank?bank.bal:0)+(S.bitBal?S.bitBal.v:0)):'—',(bank?'bank '+ils(bank.bal)+' on '+bank.date:'no bank balance yet')+(S.bitBal?', Bit '+ils(S.bitBal.v):', add Bit balance below')]
+  ];
+  $('#figs').innerHTML=figs.map(f=>`<div class="fig ${f[3]||''}"><span>${esc(f[0])}</span><b>${esc(f[1])}</b><span>${esc(f[2])}</span></div>`).join('');
+  drawPace({cur:cur.slice(0,dayNow+1),base:base.slice(0,n+1),n,m});
+}
+
+/* ---------- charts ---------- */
+const svgNS='http://www.w3.org/2000/svg';
+function niceMax(v){if(v<=0)return 100;const p=10**Math.floor(Math.log10(v));const f=v/p;return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p}
+function shortILS(v){return v>=1000?'₪'+(v/1000).toFixed(v>=10000?0:1).replace(/\.0$/,'')+'k':'₪'+Math.round(v)}
+let paceData=null;
+function drawPace(d){paceData=d;const svg=$('#pace');const W=svg.clientWidth||600,H=300,L=46,R=10,T=12,B=28;
+  if(!d){svg.innerHTML='';return}
+  const max=niceMax(Math.max(...d.cur,...d.base.filter(x=>x!=null),1));
+  const x=i=>L+(W-L-R)*(i/d.n),y=v=>T+(H-T-B)*(1-v/max);
+  let g='';for(let k=0;k<=4;k++){const v=max*k/4;g+=`<line class="grid" x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L-6}" y="${y(v)+4}" text-anchor="end">${shortILS(v)}</text>`}
+  for(const t of [1,8,15,22,d.n])g+=`<text class="ax" x="${x(t)}" y="${H-8}" text-anchor="middle">${t}</text>`;
+  const path=a=>a.map((v,i)=>v==null?'':(i?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)).join('');
+  if(d.base.some(v=>v))g+=`<path d="${path(d.base)}" fill="none" stroke="var(--base)" stroke-width="2" stroke-dasharray="5 4"/>`;
+  g+=`<path d="${path(d.cur)}" fill="none" stroke="var(--acc)" stroke-width="2.5"/>`;
+  const li=d.cur.length-1;g+=`<circle cx="${x(li)}" cy="${y(d.cur[li])}" r="5" fill="var(--acc)" stroke="var(--bg)" stroke-width="2"/>`;
+  g+=`<line id="pcx" class="grid" y1="${T}" y2="${H-B}" stroke-width="1" style="display:none"/><rect x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}" fill="transparent" id="phit"/>`;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g;
+  const tip=$('#paceBox .tip'),hit=svg.querySelector('#phit'),cx=svg.querySelector('#pcx');
+  const mv=e=>{const r=svg.getBoundingClientRect();const i=Math.max(1,Math.min(d.n,Math.round((e.clientX-r.left-L)/(W-L-R)*d.n)));
+    cx.setAttribute('x1',x(i));cx.setAttribute('x2',x(i));cx.style.display='';
+    tip.style.display='block';tip.style.left=x(i)/W*100+'%';tip.style.top=(y(Math.max(d.cur[Math.min(i,li)]||0,d.base[i]||0))/H*300)+'px';
+    tip.innerHTML=`Day ${i}<br>${i<=li?'This month: '+esc(ils(d.cur[i])):'Not reached yet'}${d.base[i]!=null?'<br>Usual: '+esc(ils(d.base[i])):''}`};
+  hit.addEventListener('pointermove',mv);hit.addEventListener('pointerdown',mv);hit.addEventListener('pointerleave',()=>{tip.style.display='none';cx.style.display='none'});
+}
+function drawMonths(){const svg=$('#mon');const ms=D.months.slice(-12);const W=svg.clientWidth||600,H=300,L=46,R=6,T=12,B=28;
+  if(!ms.length){svg.innerHTML='';$('#monTable').innerHTML='';$('#monthsLede').textContent='';return}
+  const max=niceMax(Math.max(...ms.map(m=>Math.max(D.byM[m].spend,D.byM[m].inc)),1));
+  const y=v=>T+(H-T-B)*(1-Math.max(0,v)/max);const slot=(W-L-R)/ms.length;const bw=Math.max(4,Math.min(26,slot/2-5));
+  let g='';for(let k=0;k<=4;k++){const v=max*k/4;g+=`<line class="grid" x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L-6}" y="${y(v)+4}" text-anchor="end">${shortILS(v)}</text>`}
+  const bar=(x,v,c)=>{const h=Math.max(0,y(0)-y(v));if(h<1)return '';const r=Math.min(4,bw/2,h);return `<path d="M${x} ${y(0)}V${y(v)+r}q0 -${r} ${r} -${r}h${bw-2*r}q${r} 0 ${r} ${r}V${y(0)}Z" fill="${c}"/>`};
+  ms.forEach((m,i)=>{const cx=L+slot*i+slot/2;const b=D.byM[m];
+    g+=bar(cx-bw-1,b.spend,'var(--acc)')+bar(cx+1,b.inc,'var(--inc)');
+    if(ms.length<=8||i%2===ms.length%2||i===ms.length-1)g+=`<text class="ax" x="${cx}" y="${H-8}" text-anchor="middle">${MN[+m.slice(5)-1]}</text>`;
+    if(m===curM)g+=`<rect x="${L+slot*i+1}" y="${T}" width="${slot-2}" height="${H-T-B}" fill="var(--acc)" opacity=".07"/>`;
+    g+=`<rect data-i="${i}" x="${L+slot*i}" y="${T}" width="${slot}" height="${H-T-B}" fill="transparent"/>`});
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g;
+  const tip=$('#monBox .tip');
+  svg.querySelectorAll('rect[data-i]').forEach(r=>{const show=()=>{const i=+r.dataset.i,m=ms[i],b=D.byM[m];tip.style.display='block';tip.style.left=(L+slot*i+slot/2)/W*100+'%';tip.style.top=y(Math.max(b.spend,b.inc))+'px';tip.innerHTML=`${esc(mLabel(m))}<br>Spent ${esc(ils(b.spend))}<br>Came in ${esc(ils(b.inc))}<br>Left over ${esc(ils(b.inc-b.spend))}`};
+    r.addEventListener('pointerenter',show);r.addEventListener('pointerdown',show);r.addEventListener('pointerleave',()=>tip.style.display='none');
+    r.addEventListener('click',()=>{curM=ms[+r.dataset.i];$('#month').value=curM;renderAll()})});
+  const full=ms.filter(m=>m<today.slice(0,7));const avgS=full.length?full.reduce((a,m)=>a+D.byM[m].spend,0)/full.length:0;const avgI=full.length?full.reduce((a,m)=>a+D.byM[m].inc,0)/full.length:0;
+  $('#monthsLede').textContent=full.length?`Over ${full.length} full month${full.length>1?'s':''} you spent about ${ils(avgS)} a month and took in about ${ils(avgI)}. Tap a month to look at it.`:'Tap a month to look at it.';
+  $('#monTable').innerHTML='<tr><th>Month</th><th>Spent</th><th>Came in</th><th>Left over</th></tr>'+[...ms].reverse().map(m=>{const b=D.byM[m];return `<tr><td>${esc(mLabel(m))}</td><td class="n">${esc(ils(b.spend))}</td><td class="n">${esc(ils(b.inc))}</td><td class="n">${esc(ils(b.inc-b.spend))}</td></tr>`}).join('');
+}
+
+/* ---------- categories ---------- */
+let period='m';
+function periodMonths(){if(period==='a')return D.months;if(period==='3'){const i=D.months.indexOf(curM);return D.months.slice(Math.max(0,i-2),i+1)}return [curM]}
+function barsHTML(rows,total,note){if(!rows.length)return `<p class="empty">${esc(note)}</p>`;const mx=Math.max(...rows.map(r=>r[1]));
+  return rows.map(r=>`<div class="bar"><span dir="auto">${esc(r[0])}</span><div class="tr"><div style="width:${(r[1]/mx*100).toFixed(1)}%"></div></div><span class="v">${esc(ils(r[1]))}${total?` <small class="note">${Math.round(r[1]/total*100)}%</small>`:''}${r[2]?`<span class="d">${r[2]}</span>`:''}</span></div>`).join('')}
+function cats(){
+  const pm=new Set(periodMonths());const sums={},inc={},intl={};
+  for(const t of D.tx){if(!pm.has(t.m))continue;
+    if(t.kind==='spend'||t.kind==='refund')sums[t.cat]=(sums[t.cat]||0)-t.amt;
+    else if(t.kind==='income')inc[t.cat]=(inc[t.cat]||0)+t.amt;
+    else{const k=t.cat+(t.amt<0?' (out)':' (in)');intl[k]=(intl[k]||0)+Math.abs(t.amt)}}
+  const prev=D.months.filter(m=>m<curM).slice(-3);
+  const avgOf=c=>{if(!prev.length)return null;let s=0;for(const t of D.tx)if(prev.includes(t.m)&&(t.kind==='spend'||t.kind==='refund')&&t.cat===c)s-=t.amt;return s/prev.length};
+  const tot=Object.values(sums).reduce((a,b)=>a+b,0);
+  const rows=Object.entries(sums).filter(r=>r[1]>0.5).sort((a,b)=>b[1]-a[1]).map(([c,v])=>{let d='';if(period==='m'){const a=avgOf(c);if(a!=null&&a>20){const r=v/a-1;if(Math.abs(r)>=0.15)d=`<span class="${r>0?'up':'down'}">${r>0?'▲':'▼'} ${Math.round(Math.abs(r)*100)}%</span> vs usual ${esc(ils(a))}`}}return [c,v,d]});
+  $('#cats').innerHTML=barsHTML(rows,tot,'No spending in this period.');
+  const top=rows[0];$('#catLede').textContent=top?`${period==='m'?mLong(curM):period==='3'?'In the last 3 months':'Over all your data'}, ${top[0].toLowerCase()} is the biggest part: ${ils(top[1])} of ${ils(tot)}.`:'';
+  $('#incs').innerHTML=barsHTML(Object.entries(inc).sort((a,b)=>b[1]-a[1]).map(r=>[r[0],r[1]]),0,'No income in this period.');
+  $('#internal').innerHTML=barsHTML(Object.entries(intl).sort((a,b)=>b[1]-a[1]).map(r=>[r[0],r[1]]),0,'Nothing moved between accounts in this period.');
+}
+
+/* ---------- unusual + recurring ---------- */
+function unusual(){
+  const sp=D.tx.filter(t=>t.kind==='spend'&&!['Cash','Card bill','Transfers','Bit transfers'].includes(t.cat));
+  const vals=sp.map(t=>-t.amt);const med=median(vals),p95=pct(vals,.95),p90=pct(vals,.9);
+  const byN={};for(const t of [...sp].reverse()){const n=normName(t.desc);(byN[n]=byN[n]||[]).push(t)}
+  const rec=recurringSet();const out=[];
+  for(const t of sp){const v=-t.amt,n=normName(t.desc),hist=byN[n].filter(x=>x.date<t.date).map(x=>-x.amt);const why=[];
+    if(v>=100&&v>Math.max(4*med,p95))why.push('large');
+    if(hist.length>=3){const mm=median(hist);if(v>1.8*mm&&v-mm>50)why.push('higher than usual here ('+ils(mm)+')')}
+    if(!hist.length&&byN[n].length===1&&v>=200&&v>p90&&!why.includes('large'))why.push('new place, big amount');
+    const dup=byN[n].find(x=>x!==t&&x.amt===t.amt&&Math.abs(dayDiff(x.date,t.date))<=2&&x.id<t.id);
+    if(dup&&!rec.has(n))why.push('same amount at the same place within 2 days');
+    if(why.length)out.push([t,why]);}
+  for(const t of D.tx)if(t.cat==='Fees and interest'&&t.amt<0)out.push([t,['fee or interest']]);
+  for(const t of D.tx)if(t.cat==='Card bill'&&!t.covered&&t.amt<0)out.push([t,['card bill with no card file, so its charges are not itemized']]);
+  out.sort((a,b)=>a[0].date<b[0].date?1:-1);
+  const pm=new Set(periodMonths());const shown=out.filter(([t])=>pm.has(t.m)||period==='m'&&t.m<=curM&&D.months.indexOf(t.m)>=D.months.indexOf(curM)-2);
+  $('#odd').innerHTML=shown.length?'<tr><th>Date</th><th>Where</th><th>Amount</th><th>Why</th></tr>'+shown.slice(0,40).map(([t,w])=>`<tr><td>${esc(t.date)}</td><td dir="auto">${esc(t.desc)}<br><span class="tag">${esc(srcName(t.src))}</span><span class="tag">${esc(t.cat)}</span></td><td class="n">${esc(ils2(t.amt))}</td><td>${w.map(x=>`<span class="tag w">${esc(x)}</span>`).join('')}</td></tr>`).join(''):'<tr><td class="empty">Nothing unusual in these months.</td></tr>';
+}
+let _rec=null;
+function recurringSet(){return new Set((_rec||[]).map(r=>r.n))}
+function recurring(){
+  const g={};for(const t of D.tx)if(t.kind==='spend'&&!['Cash','Transfers','Bit transfers','Groceries','Eating out','Transport'].includes(t.cat)){const n=normName(t.desc);(g[n]=g[n]||[]).push(t)}
+  const rows=[];for(const [n,l] of Object.entries(g)){const ms=new Set(l.map(t=>t.m));if(ms.size<3)continue;const v=l.map(t=>-t.amt),md=median(v);
+    const close=v.filter(x=>Math.abs(x-md)<=Math.max(2,md*0.15)).length;if(close/v.length<0.7)continue;
+    l.sort((a,b)=>a.date<b.date?-1:1);const last=l[l.length-1];const up=-last.amt>md*1.05&&-last.amt-md>1;
+    rows.push({n,desc:last.desc,md,months:ms.size,last,up,cat:last.cat})}
+  rows.sort((a,b)=>b.md-a.md);_rec=rows;
+  const tot=rows.reduce((a,r)=>a+r.md,0);
+  $('#rec').innerHTML=rows.length?'<tr><th>Where</th><th>Usual amount</th><th>Months seen</th><th>Last charge</th></tr>'+rows.map(r=>`<tr><td dir="auto">${esc(r.desc)}<br><span class="tag">${esc(r.cat)}</span></td><td class="n">${esc(ils2(r.md))}</td><td class="n">${r.months}</td><td>${esc(r.last.date)} · ${esc(ils2(-r.last.amt))}${r.up?' <span class="tag w">price went up</span>':''}</td></tr>`).join('')+`<tr><td><b>Together</b></td><td class="n"><b>${esc(ils2(tot))}</b></td><td></td><td class="note">about ${esc(ils(tot*12))} a year</td></tr>`:'<tr><td class="empty">No repeating payments found yet. They show up once a place has charged you in 3 months.</td></tr>';
+}
+
+/* ---------- completeness checks ---------- */
+const srcName=s=>({bank:'Bank',card:'Card',bit:'Bit',manual:'Manual'})[s]||s;
+function checks(){
+  const L=[];const add=(lv,t,d)=>L.push([lv,t,d]);
+  const has=s=>D.tx.some(t=>t.src===s);
+  if(!has('bank'))add('bad','No bank file loaded','Salary, transfers, cash and card bills are only in the bank file. Load the Mizrahi export.');
+  if(!has('card'))add('bad','No card file loaded','Every card purchase, including Google Pay, is only in the Isracard file.');
+  // coverage per source
+  const today7=today.slice(0,7);
+  for(const s of ['bank','card']){if(!has(s))continue;const ms=new Set(D.tx.filter(t=>t.src===s).map(t=>t.m));
+    const miss=D.months.filter(m=>!ms.has(m)&&m<=today7);
+    if(miss.length)add('warn',`${srcName(s)} file has no rows for ${miss.map(mLabel).join(', ')}`,`Other files have data for ${miss.length>1?'these months':'this month'}. Load a ${s==='bank'?'bank':'card'} export that covers ${miss.length>1?'them':'it'}.`);
+    else{const lo=[...ms].sort()[0],hi=[...ms].sort().pop();add('ok',`${srcName(s)} data covers every month from ${mLabel(lo)} to ${mLabel(hi)}`,'')}}
+  // file totals
+  for(const f of S.files||[]){if(f.src!=='card'&&f.src!=='bank')continue;
+    if(f.total==null){if(f.src==='card')add('warn',`${f.name}: no total in the file to check against`,`Read ${f.rows} rows, ${ils2(f.sum)} in total. Compare with the total on the Isracard site.`);continue}
+    if(f.match)add('ok',`${f.name}: all ${f.rows} rows read`,`What I read adds up to the file's own total, ${ils2(f.total)}.`);
+    else add('bad',`${f.name}: rows may be missing`,`The file says ${ils2(f.total)}, but the rows I read add up to ${ils2(f.sum)}.`);}
+  // bank running balance
+  for(const f of S.files||[]){if(f.src==='bank'&&f.balChecked){if(f.balBad===0)add('ok',`${f.name}: the running balance matches row by row`,'So no bank rows are missing inside this file.');else add('warn',`${f.name}: the balance jumps in ${f.balBad} place${f.balBad>1?'s':''}`,`At ${f.balBad>1?'these points':'this point'} the balance changes by more than the rows show. Rows on the same day may be in a different order, or a row may be missing.`)}}
+  // card bills vs card files
+  const bills=D.tx.filter(t=>t.src==='bank'&&t.cat==='Card bill'&&t.amt<0);
+  if(bills.length){const groups={};for(const t of D.cardTx)if(t.bill){groups[t.bill]=(groups[t.bill]||0)-t.amt}
+    let okN=0;const bad=[],none=[],other=[];
+    for(const b of bills){const isr=/ישראכרט|isracard/i.test(b.desc+' '+(b.memo||''));if(!isr){other.push(b);continue}
+      let match=null;for(const [d,v] of Object.entries(groups))if(Math.abs(dayDiff(d,b.date))<=4)match=[d,v];
+      if(!match){if(!Object.keys(groups).length){const pm=addM(b.m,-1);let v=0,any=false;for(const t of D.cardTx)if(t.m===pm){v-=t.amt;any=true}if(any)match=[pm,v]}}
+      if(!match){none.push(b);continue}
+      if(Math.abs(match[1]+b.amt)<=Math.max(5,0.02*-b.amt))okN++;else bad.push([b,match[1]])}
+    if(okN)add('ok',`${okN} Isracard bill${okN>1?'s':''} paid from the bank match${okN>1?'':'es'} the card files`,'The bank payment equals the sum of that month\'s card charges.');
+    for(const [b,v] of bad)add('warn',`Card bill on ${b.date} does not match`,`The bank paid ${ils2(-b.amt)}, the card rows for that bill add up to ${ils2(v)}. A card file for that month may be missing or partial.`);
+    for(const b of none)add('bad',`No card file for the Isracard bill on ${b.date}`,`The bank paid ${ils2(-b.amt)} to Isracard, but no card rows match it, so that money shows as one lump. Load the Isracard export for that billing month.`);
+    for(const b of other)add('bad',`A bill from another card: ${b.desc}`,`${ils2(-b.amt)} on ${b.date}. If you have a second card, its charges are not itemized here.`);}
+  // cash
+  const cash=D.tx.filter(t=>t.cat==='Cash'&&t.amt<0);if(cash.length){const v=-cash.reduce((a,t)=>a+t.amt,0);add('warn',`${ils(v)} taken out as cash`,'It counts as spending, but what you bought with cash is not visible.')}
+  // bit
+  const bitTouch=D.tx.filter(t=>t.src!=='bit'&&t.cat==='Bit transfers');const bitMs=D.bitMonths;
+  const uncovered=[...new Set(bitTouch.filter(t=>!bitMs.has(t.m)).map(t=>t.m))].sort();
+  if(!bitMs.size)add(bitTouch.length?'bad':'warn','No Bit history added',bitTouch.length?`Your card or bank shows ${bitTouch.length} Bit transfer${bitTouch.length>1?'s':''}, but money people sent you in Bit, and what you paid from your Bit balance, are not seen. Add them in the Bit section.`:'Money people send you in Bit stays in the Bit balance and is not in your bank or card files. Add it in the Bit section.');
+  else if(uncovered.length)add('warn',`Bit history missing for ${uncovered.map(mLabel).join(', ')}`,'Your card or bank shows Bit transfers in these months, so Bit money there is only partly seen.');
+  else add('ok','Bit history added for every month with Bit activity','Card and bank rows that only fund Bit are treated as moves, so nothing is counted twice.');
+  if(!S.bitBal)add('warn','Bit balance not entered','Add it in the Bit section to see all your money in one number.');
+  else{const age=dayDiff(today,S.bitBal.date);if(age>14)add('warn',`Bit balance is ${age} days old`,'Update it in the Bit section.')}
+  // freshness
+  for(const s of ['bank','card']){if(!has(s))continue;const last=D.tx.filter(t=>t.src===s).reduce((a,t)=>t.date>a?t.date:a,'');const age=dayDiff(today,last);if(age>10)add('warn',`Newest ${srcName(s).toLowerCase()} row is from ${last}`,`That is ${age} days ago, so recent ${s==='bank'?'bank activity':'card charges'} are missing. Export again.`)}
+  const order={bad:0,warn:1,ok:2};L.sort((a,b)=>order[a[0]]-order[b[0]]);
+  const icon={ok:'✓',warn:'!',bad:'✕'},word={ok:'Fine',warn:'Check',bad:'Missing'};
+  $('#checks').innerHTML=L.map(([lv,t,d])=>`<li class="${lv}"><span class="ic" aria-label="${word[lv]}">${icon[lv]}</span><div><b>${esc(t)}</b>${d?`<small>${esc(d)}</small>`:''}</div></li>`).join('');
+}
+
+/* ---------- table ---------- */
+let lim=60;let undoStack=[];
+function table(){
+  const q=$('#q').value.trim().toLowerCase(),fc=$('#fCat').value,fs=$('#fSrc').value;
+  const rows=D.tx.filter(t=>(!fc||t.cat===fc)&&(!fs||t.src===fs)&&(!q||(t.desc+' '+(t.memo||'')+' '+Math.abs(t.amt)).toLowerCase().includes(q)));
+  const opts=c=>CATS.map(x=>`<option${x===c?' selected':''}>${esc(x)}</option>`).join('');
+  const kindTxt={internal:'not counted (move)',refund:'refund'};
+  $('#txt').innerHTML='<tr><th>Date</th><th>Where</th><th>Amount</th><th>Category</th></tr>'+rows.slice(0,lim).map(t=>`<tr><td>${esc(t.date)}</td><td dir="auto">${esc(t.desc)}${t.memo?`<br><small class="note" dir="auto">${esc(t.memo)}</small>`:''}<br><span class="tag">${esc(srcName(t.src))}</span>${kindTxt[t.kind]?`<span class="tag">${esc(kindTxt[t.kind])}</span>`:''}</td><td class="n ${t.amt>0?'pos':''}">${esc(ils2(t.amt))}</td><td><select class="cat-sel" data-id="${esc(t.id)}" aria-label="Category">${opts(t.cat)}</select></td></tr>`).join('')+(rows.length?'':'<tr><td class="empty">No transactions match.</td></tr>');
+  $('#more').hidden=rows.length<=lim;$('#more').textContent=`Show more (${rows.length-lim} left)`;
+  $('#undo').hidden=!undoStack.length;
+}
+$('#txt').addEventListener('change',e=>{const s=e.target.closest('.cat-sel');if(!s)return;const t=S.tx.find(x=>x.id===s.dataset.id);if(!t)return;const k=t.src+'|'+normName(t.desc);undoStack.push([k,S.over[k]]);S.over[k]=s.value;save();renderAll()});
+$('#undo').addEventListener('click',()=>{const u=undoStack.pop();if(!u)return;if(u[1]==null)delete S.over[u[0]];else S.over[u[0]]=u[1];save();renderAll()});
+$('#more').addEventListener('click',()=>{lim+=100;table()});
+for(const id of ['#q','#fCat','#fSrc'])$(id).addEventListener('input',()=>{lim=60;table()});
+
+/* ---------- parsing ---------- */
+const H=s=>String(s??'').replace(/["'״׳`]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
+const FIELDS={
+  date:[[/^תאריך (רכישה|עסקה|העסקה|התנועה|ביצוע)/,5],[/^transaction date|^purchase date/,5],[/^תאריך$/,4],[/^date$/,4],[/^תאריך ערך|^value date/,1]],
+  bill:[[/תאריך חיוב|מועד חיוב|charge date|billing date/,3]],
+  desc:[[/שם בית (ה)?עסק|^בית (ה)?עסק/,5],[/^סוג תנועה|^תיאור|^description|^merchant|^payee|^פרטים$|^שם$|^name$|^מקבל|^שולח|^אל$|^ממי/,4],[/תנועה|פירוט$/,2]],
+  amount:[[/^סכום (חיוב|לחיוב)|^charge amount|^סכום בשח|^סכום בש ח/,5],[/^סכום$|^amount$|^סכום ב/,4],[/^סכום עסקה|^סכום העסקה/,3],[/^סכום מקור|^original amount/,1]],
+  debit:[[/^חובה|^debit|^withdrawal|^משיכה|^יציאה|^out$/,4]],
+  credit:[[/^זכות|^credit|^deposit|^הפקדה|^כניסה|^in$/,4]],
+  bal:[[/^יתרה|^balance/,4]],
+  memo:[[/פירוט נוסף|^הערות|^notes|^memo|^הערה|^תיאור מורחב/,3]],
+  cur:[[/^מטבע (חיוב|לחיוב)/,4],[/^מטבע|^currency/,2]],
+  dir:[[/^כיוון|^direction|^סוג פעולה/,4]],
+};
+function mapHeader(row){const m={},sc={};row.forEach((c,i)=>{const h=H(c);if(!h||h.length>40)return;for(const [f,pats] of Object.entries(FIELDS))for(const [re,s] of pats)if(re.test(h)&&(sc[f]||0)<s&&!Object.values(m).includes(i)){m[f]=i;sc[f]=s}});
+  if(m.date==null)return null;if(m.amount==null&&m.debit==null&&m.credit==null)return null;return m}
+function parseDate(v){
+  if(v instanceof Date&&!isNaN(v)){const d=new Date(v.getTime()+12*36e5);return ymd(d)}
+  if(typeof v==='number'&&v>20000&&v<80000){const d=new Date(Math.round((v-25569)*864e5)+12*36e5);return d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate())}
+  const s=String(v??'').trim();let m;
+  if(m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))return m[1]+'-'+pad(m[2])+'-'+pad(m[3]);
+  if(m=s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/)){let y=+m[3];if(y<100)y+=2000;const mo=+m[2],d=+m[1];if(mo<1||mo>12||d<1||d>31)return null;return y+'-'+pad(mo)+'-'+pad(d)}
+  return null}
+function findDate(row){for(const c of row){const d=parseDate(c);if(d)return d;const m=String(c??'').match(/(\d{1,2})[\/.](\d{1,2})[\/.](\d{2,4})/);if(m){const d2=parseDate(m[0]);if(d2)return d2}}return null}
+function parseNum(v){if(typeof v==='number')return v;let s=String(v??'').trim();if(!s)return null;let neg=false;
+  if(/^\(.*\)$/.test(s)){neg=true;s=s.slice(1,-1)}if(/-\s*$/.test(s)){neg=true;s=s.replace(/-\s*$/,'')}if(/^[-−–]/.test(s)){neg=!neg;s=s.replace(/^[-−–]/,'')}
+  s=s.replace(/[₪$€£]|ש["״']?ח|nis|ils|eur|usd/gi,'').replace(/,/g,'').replace(/\s/g,'');if(/^[-−–]/.test(s)){neg=!neg;s=s.slice(1)}
+  if(!/^\d*\.?\d+$/.test(s))return null;const n=parseFloat(s);return neg?-n:n}
+function rowsToTx(rows,src,fname){
+  let map=null;const out=[];let billPre=null;const totals=[];let lastBal=null;
+  for(let r=0;r<rows.length;r++){const row=rows[r].map(c=>c??'');
+    const hm=mapHeader(row);if(hm){map=hm;continue}
+    const joined=row.map(H).join(' ');
+    if(!map){if(/חיוב|billing/.test(joined)){const d=findDate(row)||findDate(rows[r+1]||[]);if(d)billPre=d}continue}
+    const date=parseDate(row[map.date]);
+    if(!date){if(/סה.?כ|סהכ|total/.test(joined)){const nums=row.map(parseNum).filter(n=>n!=null&&Math.abs(n)>0);if(nums.length)totals.push(Math.abs(nums[nums.length-1]))}
+      if(/מועד חיוב|לחיוב ב|תאריך חיוב/.test(joined)){const d=findDate(row);if(d)billPre=d}continue}
+    let amt=null;
+    if(map.debit!=null||map.credit!=null){const d=parseNum(row[map.debit]),c=parseNum(row[map.credit]);if(d==null&&c==null&&map.amount!=null)amt=parseNum(row[map.amount]);else amt=(c||0)-Math.abs(d||0)}
+    else amt=parseNum(row[map.amount]);
+    if(amt==null||(amt===0&&src!=='card'))continue;
+    const desc=String(row[map.desc]??'').trim()||'(no name)';
+    const memo=map.memo!=null?String(row[map.memo]??'').trim():'';
+    if(src==='card')amt=-amt;
+    if(src==='bit'&&map.dir!=null&&map.debit==null&&map.credit==null){const dd=H(row[map.dir]);if(/שלחתי|יצא|העברתי|out|sent|paid|תשלום/.test(dd))amt=-Math.abs(amt);else if(/קיבלתי|נכנס|in|received/.test(dd))amt=Math.abs(amt)}
+    let bill=map.bill!=null?parseDate(row[map.bill]):null;if(!bill&&src==='card')bill=billPre;
+    const bal=map.bal!=null?parseNum(row[map.bal]):null;
+    out.push({src,date,desc,memo,amt:Math.round(amt*100)/100,bill:bill||'',bal:bal==null?null:bal,file:fname});}
+  // checks
+  const info={name:fname,src,rows:out.length,sum:0,total:null,match:false,balChecked:false,balBad:0};
+  if(src==='card'){info.sum=Math.round(out.reduce((a,t)=>a-t.amt,0)*100)/100;
+    if(totals.length){const T=totals,S2=T.reduce((a,b)=>a+b,0);const close=x=>Math.abs(x-info.sum)<1;info.match=T.some(close)||close(S2)||close(S2/2);info.total=info.match?(T.find(close)??info.sum):Math.max(...T)}}
+  const wb=out.filter(t=>t.bal!=null);
+  if(src==='bank'&&wb.length>2){let up=0,down=0;for(let i=1;i<wb.length;i++){if(Math.abs(wb[i-1].bal+wb[i].amt-wb[i].bal)<0.02)up++;if(Math.abs(wb[i].bal+wb[i-1].amt-wb[i-1].bal)<0.02)down++}
+    info.balChecked=true;info.balBad=(wb.length-1)-Math.max(up,down)}
+  return {out,info}}
+function mergeTx(list){
+  if(S.sample){S.tx=[];S.files=[];S.sample=false;S.bitBal=null}
+  const key=t=>t.src+'|'+t.date+'|'+normName(t.desc)+'|'+t.amt;
+  const have={};for(const t of S.tx){const k=key(t);have[k]=(have[k]||0)+1}
+  const seen={};let added=0;
+  for(const t of list){const k=key(t);seen[k]=(seen[k]||0)+1;if(seen[k]>(have[k]||0)){t.id=k+'|'+seen[k];S.tx.push(t);have[k]=seen[k];added++}}
+  return added}
+async function readFile(f){
+  const buf=await f.arrayBuffer();const name=f.name.toLowerCase();
+  if(/\.(csv|txt|tsv)$/.test(name)){let txt;try{txt=new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){txt=new TextDecoder('windows-1255').decode(buf)}return sheetRows(XLSX.read(txt.replace(/^﻿/,''),{type:'string',cellDates:true,raw:true}))}
+  const head=new TextDecoder('utf-8').decode(buf.slice(0,600)).toLowerCase();
+  if(head.includes('<html')||head.includes('<table')){let txt=new TextDecoder('utf-8').decode(buf);if(txt.includes('\uFFFD'))txt=new TextDecoder('windows-1255').decode(buf);return sheetRows(XLSX.read(txt,{type:'string',cellDates:true}))}
+  return sheetRows(XLSX.read(buf,{type:'array',cellDates:true}))}
+function sheetRows(wb){let all=[];for(const n of wb.SheetNames){const r=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''});all=all.concat(r,[[]])}return all}
+const log=m=>{$('#log').innerHTML=m};
+async function handle(files,src){
+  if(typeof XLSX==='undefined'){log('The file reader did not load. Check the connection and reload the page.');return}
+  const msgs=[];
+  for(const f of files){try{handleRows(await readFile(f),src,f.name,msgs)}
+    catch(e){msgs.push(`<b>${esc(f.name)}</b>: could not read it (${esc(e.message||e)}).`)}}
+  save();renderAll();log(msgs.join('<br>'));
+}
+function handleRows(rows,src,name,msgs){const {out,info}=rowsToTx(rows,src,name);
+  if(!out.length){msgs.push(`<b>${esc(name)}</b>: no rows found. The page needs a header row with a date column and an amount column.`);return}
+  const added=mergeTx(out);S.files=(S.files||[]).filter(x=>x.name!==info.name);S.files.push(info);
+  const ds=out.map(t=>t.date).sort();msgs.push(`<b>${esc(name)}</b>: ${out.length} rows from ${ds[0]} to ${ds[ds.length-1]}, ${added} new.`)}
+
+/* ---------- encrypted files from the server ---------- */
+const KKEY='money.key.v2',SKEY='money.server.v2';
+let secretKey=null,pendingEnc=[];
+const getKey=()=>{try{return JSON.parse(localStorage.getItem(KKEY)||'null')}catch(e){return null}};
+const keyMsg=m=>{$('#keyMsg').textContent=m};
+function showKey(){const k=getKey();$('#keyNone').hidden=!!k;$('#keyHave').hidden=!k;if(k)$('#keyId').textContent=k.kid;
+  $('#srvPin').textContent='Trusted signing keys: '+Object.entries(TRUST).map(([k,v])=>`${v} (${k})`).join(', ')+'. Files signed by any other key are refused.';
+  $('#keyLock').hidden=!secretKey;$('#syncLock').hidden=!secretKey}
+const SERR={INVALID_PASSWORD:'the password was wrong',CHANGE_PASSWORD:'the site asks you to change your password',ACCOUNT_BLOCKED:'the account is blocked',TWO_FACTOR_RETRIEVER_MISSING:'the site asked for an SMS code',TIMEOUT:'the site took too long',GENERIC:'something on the site failed',EXCEPTION:'the run hit an error','no login stored':'no login is stored'};
+const TRUST={'04f496b45ea9':'GitHub daily run'};
+async function loadTrust(){try{const r=await fetch('signers.json?t='+Date.now(),{cache:'no-store'});if(r.ok){const j=await r.json();for(const [k,v] of Object.entries(j.signers||{}))if(/^[0-9a-f]{12}$/.test(k))TRUST[k]=String(v).slice(0,60)}}catch(e){}}
+const CO={mizrahi:'Mizrahi',isracard:'Isracard'};
+async function openEnc(files,auto){const msgs=[],got=[];
+  for(const f of files){try{const r=await MoneyE2E.openWith(secretKey,await f.text());
+      if(!TRUST[r.meta.server]){msgs.push(`<b>${esc(f.name)}</b>: refused. It was signed by key ${esc(r.meta.server)}, which this page does not trust.`);continue}
+      got.push({created:r.meta.created,status:r.data.status||{}});
+      if(!auto)msgs.push(`<b>${esc(f.name)}</b>: made ${esc(r.meta.created.slice(0,16).replace('T',' '))} UTC.`);
+      for(const [co,st] of Object.entries(r.data.status||{}))if(st!=='ok'&&st!=='no login stored'){const i=st.indexOf(': '),t=i>0?st.slice(0,i):st,why=i>0?st.slice(i+2):'';msgs.push(`${esc(CO[co]||co)}: not updated, ${esc(SERR[t]||t)}${why?' (site said: '+esc(why)+')':''}.`)}
+      const sink=auto?[]:msgs;for(const x of r.data.files||[])handleRows(sheetRows(XLSX.read(x.csv.replace(/^﻿/,''),{type:'string',cellDates:true,raw:true})),x.src,x.name,sink)}
+    catch(e){msgs.push(`<b>${esc(f.name)}</b>: could not open it. ${/signature/.test(e.message)?'It was changed or not made by your server.':'It may be locked to a different key.'}`)}}
+  save();renderAll();if(!auto)log(msgs.join('<br>'));showKey();return {msgs,got}}
+$('#encIn').addEventListener('change',async()=>{const fs=[...$('#encIn').files];$('#encIn').value='';if(!fs.length)return;
+  if(!getKey()){log('Make your encryption key first, under "Your encryption key" below.');$('#keyBox').open=true;return}
+  if(typeof XLSX==='undefined'){log('The file reader did not load. Check the connection and reload the page.');return}
+  await loadTrust();if(secretKey){openEnc(fs);return}
+  pendingEnc=fs;$('#unlock').hidden=false;$('#unlock').elements.p.focus()});
+$('#unlock').addEventListener('submit',async e=>{e.preventDefault();const p=e.target.elements.p;log('Opening…');
+  try{secretKey=await MoneyE2E.unlockKey(getKey(),p.value)}catch(err){log('Wrong passphrase.');p.value='';return}
+  p.value='';$('#unlock').hidden=true;const fs=pendingEnc;pendingEnc=[];openEnc(fs)});
+$('#unlockCancel').addEventListener('click',()=>{pendingEnc=[];$('#unlock').hidden=true;$('#unlock').elements.p.value='';log('')});
+$('#keyLock').addEventListener('click',()=>{lockNow();keyMsg('Locked. The passphrase is needed again.')});
+$('#keyMake').addEventListener('submit',async e=>{e.preventDefault();const f=e.target.elements;
+  if(f.a.value!==f.b.value){keyMsg('The two passphrases are different.');return}
+  try{keyMsg('Making the key…');const k=await MoneyE2E.createKey(f.a.value);localStorage.setItem(KKEY,JSON.stringify(k));f.a.value='';f.b.value='';showKey();keyMsg('Key made. Copy the public key and send it to Claude, then download a backup.');autoSync()}
+  catch(err){keyMsg(err.message)}});
+$('#keyCopy').addEventListener('click',async()=>{const k=getKey();try{await navigator.clipboard.writeText(k.pub);keyMsg('Public key copied. It is long, which is normal for post-quantum keys.')}catch(e){keyMsg('Copy did not work. Long-press to select it instead:');$('#keyMsg').insertAdjacentHTML('beforeend','<textarea readonly rows="4" style="width:100%">'+esc(k.pub)+'</textarea>')}});
+$('#keyBackup').addEventListener('click',async()=>{const k=getKey();if(!k)return;const txt=JSON.stringify(k,null,1);let dl=null;try{dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null}catch(e){dl=null}if(dl){try{await dl.save({filename:'money-key-'+k.kid+'.json',data:new Blob([txt],{type:'application/json'})});keyMsg('Backup saved. It is still locked with your passphrase.');return}catch(e){keyMsg('The save was cancelled.');return}}try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download='money-key-'+k.kid+'.json';document.body.appendChild(a);a.click();a.remove();keyMsg('Backup downloaded. It is still locked with your passphrase.');return}catch(e){}try{await navigator.clipboard.writeText(txt);keyMsg('Downloads are not available here, so I copied the backup text. Paste it into a note you keep safe. It is still locked with your passphrase.')}catch(e){keyMsg('Could not save or copy the backup here.')}});
+$('#keyRestore').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{restoreKey(JSON.parse(await f.text()))}catch(err){keyMsg('That is not a money key backup.')}});
+$('#keyPasteGo').addEventListener('click',()=>{try{restoreKey(JSON.parse($('#keyPaste').value));$('#keyPaste').value=''}catch(e){keyMsg('That is not a money key backup.')}});
+/* ---------- daily files, fetched by the page ---------- */
+const FEEDS=[['out/latest.menc','bank'],['laptop/latest.menc','card']];
+const SYNC='money.sync.v1';
+const syncMsg=m=>{$('#syncMsg').innerHTML=m};
+function restoreKey(k){if(!k||k.v!==2||!k.pub||!k.wrap)throw 0;localStorage.setItem(KKEY,JSON.stringify(k));showKey();keyMsg('Key restored. Your passphrase still opens it.');autoSync()}
+function idb(mode,fn){return new Promise((res,rej)=>{const o=indexedDB.open('money-viewer',1);o.onupgradeneeded=()=>o.result.createObjectStore('kv');o.onerror=()=>rej(o.error);
+  o.onsuccess=()=>{const db=o.result,t=db.transaction('kv',mode),q=fn(t.objectStore('kv'));t.oncomplete=()=>{db.close();res(q&&q.result)};t.onerror=t.onabort=()=>{db.close();rej(t.error)}}})}
+// "Keep it open": the unlocked key is stored locked by a key the browser will never hand out (non-extractable).
+async function remember(sk,kid){const wk=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},wk,sk));await idb('readwrite',st=>st.put({wk,iv,ct,kid},'open'))}
+async function recall(){const k=getKey();if(!k)return null;let o=null;try{o=await idb('readonly',st=>st.get('open'))}catch(e){return null}
+  if(!o||o.kid!==k.kid)return null;try{return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:o.iv},o.wk,o.ct))}catch(e){return null}}
+async function lockNow(){if(secretKey)secretKey.fill(0);secretKey=null;try{await idb('readwrite',st=>st.delete('open'))}catch(e){}showKey();$('#autoUnlock').hidden=!getKey();syncMsg('Locked. Your passphrase opens it again.')}
+const when=iso=>{const d=new Date(iso),t=new Date(),y=new Date(Date.now()-864e5),hm=d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+  return d.toDateString()===t.toDateString()?'today '+hm:d.toDateString()===y.toDateString()?'yesterday '+hm:d.toLocaleDateString([], {day:'numeric',month:'short'})+' '+hm};
+function drawSync(){let st={};try{st=JSON.parse(localStorage.getItem(SYNC)||'{}')}catch(e){}
+  const line=[['mizrahi','Bank (Mizrahi)'],['isracard','Card (Isracard)']].map(([co,n])=>{const x=st[co];if(!x)return `${n}: no update yet`;
+    return x.ok?`${n}: updated ${when(x.ok)}`+(x.fail&&x.fail>x.ok?`, last try failed ${when(x.fail)}`:''):`${n}: last try failed ${when(x.fail)}`});
+  $('#syncLine').innerHTML=line.map(esc).join('<br>')+(st.checked?`<br>Checked ${esc(when(st.checked))}.`:'')}
+function noteSync(got){let st={};try{st=JSON.parse(localStorage.getItem(SYNC)||'{}')}catch(e){}
+  for(const g of got)for(const [co,s] of Object.entries(g.status)){if(s==='no login stored')continue;const x=st[co]=st[co]||{};const k=s==='ok'?'ok':'fail';if(!x[k]||x[k]<g.created)x[k]=g.created}
+  st.checked=new Date().toISOString();localStorage.setItem(SYNC,JSON.stringify(st));drawSync()}
+let syncing=false;
+async function fetchAll(){if(syncing)return;syncing=true;syncMsg('Getting the latest files…');
+  try{if(typeof XLSX==='undefined'){syncMsg('The file reader did not load. Check the connection and tap Refresh.');return}
+    await loadTrust();const files=[];let reached=0;
+    for(const [p] of FEEDS){try{const r=await fetch(p+'?t='+Date.now(),{cache:'no-store'});reached++;if(r.ok){const t=await r.text();files.push({name:p,text:async()=>t})}}catch(e){}}
+    if(!reached){syncMsg('No connection right now. You are seeing what was saved on this phone.');return}
+    if(!files.length){syncMsg('No files yet. The first one comes after the next daily run.');return}
+    const {msgs,got}=await openEnc(files,true);noteSync(got);syncMsg(msgs.join('<br>'))}
+  finally{syncing=false}}
+async function autoSync(){drawSync();
+  if(!getKey()){$('#autoUnlock').hidden=true;syncMsg('First time on this phone: restore your key backup, or make a new key, under <a href="#keyBox" id="toKey">Your encryption key</a> at the bottom.');const a=$('#toKey');if(a)a.addEventListener('click',()=>{$('#keyBox').open=true});return}
+  if(!secretKey)secretKey=await recall();
+  if(!secretKey){$('#autoUnlock').hidden=false;syncMsg('Type your passphrase to get the latest.');return}
+  $('#autoUnlock').hidden=true;showKey();await fetchAll()}
+$('#autoUnlock').addEventListener('submit',async e=>{e.preventDefault();const f=e.target.elements;syncMsg('Opening…');
+  try{secretKey=await MoneyE2E.unlockKey(getKey(),f.p.value)}catch(err){f.p.value='';syncMsg('Wrong passphrase.');return}
+  f.p.value='';if(f.keep.checked){try{await remember(secretKey,getKey().kid)}catch(e){}}autoSync()});
+$('#syncGo').addEventListener('click',()=>autoSync());
+$('#syncLock').addEventListener('click',()=>lockNow());
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&secretKey){let st={};try{st=JSON.parse(localStorage.getItem(SYNC)||'{}')}catch(e){}if(!st.checked||Date.now()-Date.parse(st.checked)>30*60e3)fetchAll()}});
+showKey();
+document.querySelectorAll('.drop input').forEach(i=>i.addEventListener('change',()=>{handle([...i.files],i.dataset.src);i.value=''}));
+$('#pasteGo').addEventListener('click',()=>{const txt=$('#paste').value;if(!txt.trim())return;let rows;try{rows=sheetRows(XLSX.read(txt,{type:'string',raw:true}))}catch(e){rows=txt.split(/\r?\n/).map(l=>l.split(l.includes('\t')?'\t':','))}const src=$('#pasteSrc').value;const {out,info}=rowsToTx(rows,src,'Pasted rows');
+  if(!out.length){log('No rows found in the pasted text. Include the header row.');return}const added=mergeTx(out);info.name='Pasted '+srcName(src).toLowerCase()+' rows';S.files=(S.files||[]).filter(x=>x.name!==info.name);S.files.push(info);save();renderAll();log(`Pasted rows: ${out.length} read, ${added} new.`);$('#paste').value=''});
+$('#goLoad').addEventListener('click',()=>{$('#load').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})});
+let wipeArmed=false;
+$('#wipe').addEventListener('click',()=>{if(!wipeArmed){wipeArmed=true;$('#wipe').textContent='Tap again to remove everything';$('#wipeNote').textContent='';return}
+  wipeArmed=false;$('#wipe').textContent='Remove all my data from this page';S={tx:[],over:{},bitBal:null,sample:false,files:[]};save();renderAll();$('#wipeNote').textContent='Removed.'});
+
+/* ---------- bit ---------- */
+$('#balForm').addEventListener('submit',e=>{e.preventDefault();const v=parseFloat($('#bitBal').value);if(isNaN(v))return;if(S.sample){S.tx=[];S.files=[];S.sample=false}S.bitBal={v,date:$('#bitBalDate').value||today};save();renderAll()});
+$('#bitForm').addEventListener('submit',e=>{e.preventDefault();const f=e.target.elements;const a=parseFloat(f.a.value);if(!(a>0))return;
+  mergeTx([{src:'bit',date:f.d.value,desc:f.w.value.trim(),memo:'added by hand',amt:f.dir.value==='out'?-a:a,bill:'',bal:null,file:'manual'}]);save();renderAll();e.target.reset();f.d.value=today});
+
+/* ---------- sample data ---------- */
+function sample(){
+  let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;const pick=a=>a[Math.floor(rnd()*a.length)];const r2=(a,b)=>Math.round((a+rnd()*(b-a))*10)/10;
+  const tx=[];const cur=today.slice(0,7);const start=addM(cur,-7);const T=(src,date,desc,amt,extra={})=>{if(date<=today)tx.push(Object.assign({src,date,desc,memo:'',amt:Math.round(amt*100)/100,bill:'',bal:null,file:'sample'},extra))};
+  const cardBills={};
+  for(let m=start;m<=cur;m=addM(m,1)){const n=dim(m);const D_=d=>m+'-'+pad(Math.min(d,n));const bill=addM(m,1)+'-02';
+    const C=(d,desc,v)=>{T('card',D_(d),desc,-v,{bill});if(D_(d)<=today)cardBills[bill]=(cardBills[bill]||0)+v};
+    for(let i=0;i<8;i++)C(1+Math.floor(rnd()*n),pick(['שופרסל דיל','רמי לוי שיווק השקמה','AM:PM','ויקטורי','מינימרקט השכונה']),r2(35,260));
+    for(let i=0;i<11;i++)C(1+Math.floor(rnd()*n),pick(['ארומה תל אביב','קפה גרג','WOLT','פיצה האט','שווארמה אמסלם','לנדוור']),r2(24,120));
+    C(3,'רב קו - טעינה',100);C(17,'רב קו - טעינה',100);C(1+Math.floor(rnd()*n),'פנגו חניה',r2(8,30));
+    C(5,'SPOTIFY',21.9);C(8,'GOOGLE *Google One',9.9);C(12,'NETFLIX.COM',m>=addM(cur,-2)?59.9:54.9);C(14,'פרטנר תקשורת',29.9);
+    C(1+Math.floor(rnd()*n),'סופר-פארם',r2(25,140));
+    if(rnd()<.5)C(1+Math.floor(rnd()*n),'סינמה סיטי',r2(40,90));
+    if(rnd()<.6)C(1+Math.floor(rnd()*n),pick(['ALIEXPRESS','KSP מחשבים','דקטלון','איקאה']),r2(60,420));
+    C(9,'ביט - העברה',r2(80,150));
+    if(m===addM(cur,-2))C(19,'KSP מחשבים',2399);
+    if(m===addM(cur,-1)){C(6,'LUFTHANSA',1460);C(22,'BOOKING.COM',1180)}
+    if(m===cur){C(7,'BVG BERLIN',32.4);C(8,'REWE Berlin',88.6);C(9,'Restaurant Berlin Mitte',214);C(10,'LIDL BERLIN',41.2);C(11,'Coffee Berlin',18.5);C(11,'Coffee Berlin',18.5)}
+    // bit
+    T('bit',D_(4),'נועה',+r2(40,120),{memo:'חלוקת חשבון'});T('bit',D_(15),'דניאל',-r2(30,90));T('bit',D_(21),'עומר',+r2(50,150));T('bit',D_(9),'תשלום לשותף',-r2(80,150));
+  }
+  // bank with running balance
+  let bal=6200;const bank=[];
+  for(let m=start;m<=cur;m=addM(m,1)){const D_=d=>m+'-'+pad(d);
+    if(cardBills[D_(2)])bank.push([D_(2),'ישראכרט',-Math.round(cardBills[D_(2)]*100)/100]);
+    bank.push([D_(6),'משיכת מזומן כספומט',-200]);bank.push([D_(10),'משכורת צה"ל',5400]);bank.push([D_(11),'הפקדה לפיקדון',-1000]);
+    if(m===addM(cur,-3))bank.push([D_(20),'ביט העברה לחשבון',350]);bank.push([D_(25),'עמלת פעולה',-6.9])}
+  bank.sort((a,b)=>a[0]<b[0]?-1:1);for(const [d,desc,a] of bank){bal=Math.round((bal+a)*100)/100;T('bank',d,desc,a,{bal})}
+  S={tx:[],over:{},bitBal:{v:412.5,date:today},sample:true,files:[{name:'Sample bank file',src:'bank',rows:bank.length,balChecked:true,balBad:0},{name:'Sample card file',src:'card',rows:tx.filter(t=>t.src==='card').length,sum:0,total:1,match:true}]};
+  S.files[1].total=Math.round(tx.filter(t=>t.src==='card').reduce((a,t)=>a-t.amt,0)*100)/100;
+  const c={};for(const t of tx){const k=t.src+'|'+t.date+'|'+normName(t.desc)+'|'+t.amt;c[k]=(c[k]||0)+1;t.id=k+'|'+c[k]}S.tx=tx;
+}
+
+/* ---------- render ---------- */
+function renderAll(){
+  derive();fillMonths();
+  $('#status').textContent=S.sample?'Sample data':S.tx.length?`${S.tx.length} transactions`:'No data yet';
+  $('#sampleTag').hidden=!S.sample;
+  $('#fCat').innerHTML='<option value="">All categories</option>'+CATS.map(c=>`<option>${esc(c)}</option>`).join('');
+  if(!D.months.length){hero();drawMonths();checks();$('#cats').innerHTML='';$('#incs').innerHTML='';$('#internal').innerHTML='';$('#odd').innerHTML='';$('#rec').innerHTML='';table();return}
+  hero();drawMonths();cats();recurring();unusual();checks();table();
+  $('#balNote').textContent=S.bitBal?`Saved: ${ils2(S.bitBal.v)} on ${S.bitBal.date}.`:'Not entered yet.';
+  if(S.bitBal){$('#bitBal').value=S.bitBal.v;$('#bitBalDate').value=S.bitBal.date}
+}
+$('#month').addEventListener('change',e=>{curM=e.target.value;renderAll()});
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{period=b.dataset.p;document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));cats();unusual()}));
+$('#bitBalDate').value=today;$('#bitForm').elements.d.value=today;
+if(!loadSaved()||(!S.tx.length&&!S.bitBal))sample();
+renderAll();
+autoSync();
+const ro=new ResizeObserver(()=>{if(D){drawPace(paceData);drawMonths()}});ro.observe($('#paceBox'));ro.observe($('#monBox'));
+}
+</script>
+</body>
+</html>
