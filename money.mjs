@@ -258,16 +258,22 @@ async function main() {
       continue;
     }
     let r;
-    try {
-      r = await scrape(company, creds[company]);
-    } catch (e) {
-      r = { success: false, errorType: "EXCEPTION", errorMessage: e && e.message };
+    for (let tryNo = 1; ; tryNo++) {
+      try {
+        r = await scrape(company, { ...creds[company] });
+      } catch (e) {
+        r = { success: false, errorType: "EXCEPTION", errorMessage: e && e.message };
+      }
+      if (r.success || r.errorType !== "TIMEOUT" || tryNo >= 2) break;
+      log(company, "timed out (the site was slow), trying once more in 60 seconds");
+      await new Promise((ok) => setTimeout(ok, 6e4));
     }
+    for (const k of Object.keys(creds[company])) creds[company][k] = null;
     delete creds[company];
     if (!r.success) {
       const why = String(r.errorMessage || "").replace(/\s+/g, " ").replace(/\d{4,}/g, (m) => "\u2022".repeat(m.length)).slice(0, 160);
       status[company] = why ? `${r.errorType}: ${why}` : r.errorType;
-      log(company, "failed:", r.errorType, why ? "(" + why + ")" : "", "- no retry");
+      log(company, "failed:", r.errorType, why ? "(" + why + ")" : "", r.errorType === "TIMEOUT" ? "- after 2 tries" : "- no retry");
       continue;
     }
     const n = r.accounts.reduce((s, a) => s + a.txns.length, 0);
